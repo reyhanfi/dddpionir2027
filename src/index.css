@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: #f6f7fb;
+    color: #09090b;
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.card-modern {
+  background: #ffffff;
+  border: 1px solid rgba(228, 228, 231, 0.85);
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03), 0 8px 24px -16px rgba(9, 9, 11, 0.08);
+}
+
+.card-modern:hover {
+  border-color: rgba(161, 161, 170, 0.55);
+}
+
+.hero-mesh {
+  background-color: #09090b;
+  background-image:
+    radial-gradient(at 88% 12%, rgba(99, 102, 241, 0.38) 0px, transparent 52%),
+    radial-gradient(at 14% 92%, rgba(16, 185, 129, 0.22) 0px, transparent 50%);
+}

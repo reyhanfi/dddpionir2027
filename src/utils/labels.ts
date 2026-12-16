@@ -2,8 +2,6 @@ import {
   EquipmentCategory,
   EquipmentStatus,
   LinkKind,
-  LinkSource,
-  LinkStatus,
   LoanStatus,
   Subdivision,
 } from '../types';
@@ -40,13 +38,6 @@ export const SUBDIVISION_META: Record<
   },
 };
 
-export const LINK_SOURCE_META: Record<LinkSource, { label: string; badge: string }> = {
-  INTERNAL: { label: 'DDD', badge: 'bg-zinc-100 text-zinc-600' },
-  ACARA: { label: 'Acara', badge: 'bg-rose-500/10 text-rose-700' },
-  HUMPUB: { label: 'Humpub', badge: 'bg-sky-500/10 text-sky-700' },
-  MATERI: { label: 'Materi', badge: 'bg-indigo-500/10 text-indigo-700' },
-};
-
 export const LINK_KIND_META: Record<LinkKind, { label: string; iconBg: string }> = {
   DOCS: { label: 'Docs', iconBg: 'bg-blue-500/12 text-blue-600' },
   SHEETS: { label: 'Sheets', iconBg: 'bg-emerald-500/12 text-emerald-600' },
@@ -54,36 +45,6 @@ export const LINK_KIND_META: Record<LinkKind, { label: string; iconBg: string }>
   FIGMA: { label: 'Figma', iconBg: 'bg-violet-500/12 text-violet-600' },
   CANVA: { label: 'Canva', iconBg: 'bg-cyan-500/12 text-cyan-600' },
   OTHER: { label: 'Link', iconBg: 'bg-zinc-100 text-zinc-600' },
-};
-
-export const LINK_STATUS_ORDER: LinkStatus[] = ['BARU', 'PROSES', 'REVISI', 'SELESAI', 'INFO'];
-
-export const LINK_STATUS_META: Record<LinkStatus, { label: string; badge: string; dot: string }> = {
-  INFO: {
-    label: 'Info',
-    badge: 'bg-zinc-100 text-zinc-600 ring-1 ring-inset ring-zinc-200',
-    dot: 'bg-zinc-400',
-  },
-  BARU: {
-    label: 'Baru',
-    badge: 'bg-indigo-500/10 text-indigo-700 ring-1 ring-inset ring-indigo-500/20',
-    dot: 'bg-indigo-500',
-  },
-  PROSES: {
-    label: 'Proses',
-    badge: 'bg-blue-500/10 text-blue-700 ring-1 ring-inset ring-blue-500/20',
-    dot: 'bg-blue-500',
-  },
-  REVISI: {
-    label: 'Revisi',
-    badge: 'bg-rose-500/10 text-rose-700 ring-1 ring-inset ring-rose-500/20',
-    dot: 'bg-rose-500',
-  },
-  SELESAI: {
-    label: 'Selesai',
-    badge: 'bg-emerald-500/10 text-emerald-700 ring-1 ring-inset ring-emerald-500/20',
-    dot: 'bg-emerald-500',
-  },
 };
 
 export const EQUIPMENT_CATEGORY_LABEL: Record<EquipmentCategory, string> = {
@@ -140,18 +101,6 @@ export function detectLinkKind(url: string): LinkKind {
   return 'OTHER';
 }
 
-export function getNextStatus(current: LinkStatus): LinkStatus {
-  const idx = LINK_STATUS_ORDER.indexOf(current);
-  return LINK_STATUS_ORDER[(idx + 1) % LINK_STATUS_ORDER.length];
-}
-
-export function formatDateId(dateStr?: string): string {
-  if (!dateStr) return '-';
-  const d = new Date(dateStr.includes('T') ? dateStr : `${dateStr}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
-}
-
 export function formatDateTimeId(isoStr?: string): string {
   if (!isoStr) return '-';
   const d = new Date(isoStr.includes('T') ? isoStr : `${isoStr}T00:00:00`);
@@ -173,10 +122,11 @@ export function isOverdueDate(dateStr: string): boolean {
   return target < now;
 }
 
-export function getTodayDateTimeLocal(): string {
-  const now = new Date();
+export function getDateTimeLocalOffset(daysOffset = 0): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysOffset);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}T${pad(
-    now.getHours()
-  )}:${pad(now.getMinutes())}`;
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
 }

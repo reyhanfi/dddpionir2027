@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { SEED_EQUIPMENT, SEED_LINKS, SEED_LOANS } from '../data/seedData';
 import {
   Equipment,
   EquipmentCategory,
@@ -7,13 +6,20 @@ import {
   EquipmentStatus,
   HubLink,
   LinkKind,
-  LinkSource,
-  LinkStatus,
   Subdivision,
 } from '../types';
-import { detectLinkKind, getNextStatus } from '../utils/labels';
+import { detectLinkKind } from '../utils/labels';
 
-const STORAGE_KEY = 'ddd_branch_hub_v3';
+const STORAGE_KEY = 'ddd_pionir_2027_v1';
+const SESSION_UNLOCK_KEY = 'ddd_pionir_2027_unlocked';
+
+// Password internal per subdivisi (ubah langsung di sini atau via env Vite)
+export const SUBDIVISION_PASSWORDS: Record<Subdivision, string> = {
+  DESIGN: import.meta.env.VITE_PASS_DESIGN || 'design27',
+  DEKOR: import.meta.env.VITE_PASS_DEKOR || 'dekor27',
+  EDITING: import.meta.env.VITE_PASS_EDITING || 'editing27',
+  DOKUM: import.meta.env.VITE_PASS_DOKUM || 'dokum27',
+};
 
 interface PersistedState {
   links: HubLink[];
@@ -21,15 +27,11 @@ interface PersistedState {
   loans: EquipmentLoan[];
 }
 
-// Password internal per subdivisi (ubah langsung di sini / env internal)
-export const SUBDIVISION_PASSWORDS: Record<Subdivision, string> = {
-  DESIGN: 'design26',
-  DEKOR: 'dekor26',
-  EDITING: 'editing26',
-  DOKUM: 'dokum26',
+const EMPTY_STATE: PersistedState = {
+  links: [],
+  equipment: [],
+  loans: [],
 };
-
-const SESSION_UNLOCK_KEY = 'ddd_unlocked_subs_v1';
 
 function getInitialUnlocked(): Subdivision[] {
   try {
@@ -49,22 +51,16 @@ function getInitialState(): PersistedState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      if (parsed && Array.isArray(parsed.links) && Array.isArray(parsed.equipment)) {
-        return {
-          links: parsed.links,
-          equipment: parsed.equipment,
-          loans: Array.isArray(parsed.loans) ? parsed.loans : SEED_LOANS,
-        };
-      }
+      return {
+        links: Array.isArray(parsed.links) ? parsed.links : [],
+        equipment: Array.isArray(parsed.equipment) ? parsed.equipment : [],
+        loans: Array.isArray(parsed.loans) ? parsed.loans : [],
+      };
     }
   } catch {
     // ignore
   }
-  return {
-    links: SEED_LINKS,
-    equipment: SEED_EQUIPMENT,
-    loans: SEED_LOANS,
-  };
+  return EMPTY_STATE;
 }
 
 function makeId(prefix: string): string {
@@ -92,17 +88,6 @@ export function useAppStore() {
     }
   }, [unlockedSubdivisions]);
 
-  const resetDemoData = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    sessionStorage.removeItem(SESSION_UNLOCK_KEY);
-    setUnlockedSubdivisions([]);
-    setState({
-      links: SEED_LINKS,
-      equipment: SEED_EQUIPMENT,
-      loans: SEED_LOANS,
-    });
-  };
-
   // --- SUBDIVISION PASSWORDS ---
   const isSubdivisionUnlocked = (sub: Subdivision): boolean => {
     return unlockedSubdivisions.includes(sub);
@@ -126,9 +111,6 @@ export function useAppStore() {
     title: string;
     url: string;
     kind?: LinkKind;
-    source: LinkSource;
-    status: LinkStatus;
-    dueLabel?: string;
   }) => {
     const normalizedUrl = /^https?:\/\//i.test(input.url) ? input.url : `https://${input.url}`;
     const newLink: HubLink = {
@@ -137,21 +119,9 @@ export function useAppStore() {
       title: input.title,
       url: normalizedUrl,
       kind: input.kind ?? detectLinkKind(normalizedUrl),
-      source: input.source,
-      status: input.status,
-      dueLabel: input.dueLabel || undefined,
       createdAt: new Date().toISOString(),
     };
     setState((prev) => ({ ...prev, links: [newLink, ...prev.links] }));
-  };
-
-  const cycleLinkStatus = (linkId: string) => {
-    setState((prev) => ({
-      ...prev,
-      links: prev.links.map((l) =>
-        l.id === linkId ? { ...l, status: getNextStatus(l.status) } : l
-      ),
-    }));
   };
 
   const deleteLink = (linkId: string) => {
@@ -184,6 +154,13 @@ export function useAppStore() {
     };
     setState((prev) => ({ ...prev, equipment: [newEq, ...prev.equipment] }));
     return newEq;
+  };
+
+  const deleteEquipment = (equipmentId: string) => {
+    setState((prev) => ({
+      ...prev,
+      equipment: prev.equipment.filter((e) => e.id !== equipmentId),
+    }));
   };
 
   const borrowEquipment = (input: {
@@ -233,16 +210,15 @@ export function useAppStore() {
     links: state.links,
     equipment: state.equipment,
     loans: state.loans,
-    resetDemoData,
     isSubdivisionUnlocked,
     verifySubdivisionPassword,
     lockSubdivision,
     addLink,
-    cycleLinkStatus,
     deleteLink,
     getEquipmentActiveLoan,
     getEquipmentStatus,
     addEquipment,
+    deleteEquipment,
     borrowEquipment,
     returnEquipment,
   };

@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -10,20 +10,20 @@ import {
   Phone,
   RotateCcw,
   ShieldAlert,
-  Upload,
+  Trash2,
   User as UserIcon,
   X,
 } from 'lucide-react';
 import { AppStore } from '../store/useAppStore';
 import { Equipment, EquipmentLoan } from '../types';
-import { compressImageFile } from '../utils/imageCompress';
 import {
   EQUIPMENT_CATEGORY_LABEL,
   EQUIPMENT_STATUS_META,
   formatDateTimeId,
-  getTodayDateTimeLocal,
+  getDateTimeLocalOffset,
   isOverdueDate,
 } from '../utils/labels';
+import { CameraCapture } from './CameraCapture';
 import { EquipmentCategoryIcon } from './DomainIcons';
 
 interface EquipmentDetailPageProps {
@@ -67,6 +67,14 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
   const historyCount = store.loans.filter((l) => l.equipmentId === equipment.id).length;
   const overdue = activeLoan ? isOverdueDate(activeLoan.dueReturnAt) : false;
 
+  const handleDeleteEquipment = () => {
+    if (status === 'DIPINJAM') return;
+    if (window.confirm(`Hapus "${equipment.name}" dari daftar alat?`)) {
+      store.deleteEquipment(equipment.id);
+      onBack();
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* Top Bar */}
@@ -79,12 +87,23 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
           List Alat
         </button>
 
-        <span
-          className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full ${statusMeta.badge}`}
-        >
-          <span className={`w-2 h-2 rounded-full ${statusMeta.dot}`} />
-          {statusMeta.label}
-        </span>
+        <div className="flex items-center gap-1.5">
+          {status === 'DI_SEKRE' && (
+            <button
+              onClick={handleDeleteEquipment}
+              title="Hapus Alat"
+              className="p-2 rounded-xl bg-white hover:bg-rose-50 border border-zinc-200/80 text-zinc-400 hover:text-rose-600 cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+          <span
+            className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full ${statusMeta.badge}`}
+          >
+            <span className={`w-2 h-2 rounded-full ${statusMeta.dot}`} />
+            {statusMeta.label}
+          </span>
+        </div>
       </div>
 
       {/* Equipment Summary Card */}
@@ -131,7 +150,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
         </div>
       </div>
 
-      {/* Active Loan Info (only if currently DIPINJAM) */}
+      {/* Active Loan Info */}
       {activeLoan && (
         <div className="card-modern rounded-3xl p-4 space-y-3 border-amber-200/80">
           <div className="flex items-center justify-between">
@@ -157,11 +176,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
             <div className="col-span-2 p-3 rounded-2xl bg-zinc-50 flex items-center justify-between">
               <div>
                 <p className="text-[10px] font-bold text-zinc-400 uppercase">Rencana Kembali</p>
-                <p
-                  className={`font-bold mt-0.5 ${
-                    overdue ? 'text-rose-600' : 'text-zinc-900'
-                  }`}
-                >
+                <p className={`font-bold mt-0.5 ${overdue ? 'text-rose-600' : 'text-zinc-900'}`}>
                   {formatDateTimeId(activeLoan.dueReturnAt)}
                 </p>
               </div>
@@ -169,7 +184,6 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
             </div>
           </div>
 
-          {/* Pickup Photo Preview */}
           <button
             type="button"
             onClick={() => setZoomPhoto(activeLoan.pickupPhotoUrl)}
@@ -212,7 +226,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
         </button>
       )}
 
-      {/* Branch Button: History for this specific equipment */}
+      {/* Branch Button: History for this item */}
       <button
         onClick={() => onOpenEquipmentHistory(equipment.id)}
         className="w-full card-modern rounded-2xl p-3.5 flex items-center justify-between text-left group cursor-pointer"
@@ -229,7 +243,6 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
         <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-zinc-600" />
       </button>
 
-      {/* Modals */}
       {showBorrowModal && (
         <BorrowFormModal
           store={store}
@@ -263,110 +276,14 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
   );
 };
 
-// --- Mandatory Photo Capture ---
-const MandatoryPhotoCapture: React.FC<{
-  label: string;
-  photoUrl: string;
-  onPhotoReady: (dataUrl: string) => void;
-  onClear: () => void;
-}> = ({ label, photoUrl, onPhotoReady, onClear }) => {
-  const cameraInputRef = useRef<HTMLInputElement>(null);
-  const galleryInputRef = useRef<HTMLInputElement>(null);
-  const [compressing, setCompressing] = useState(false);
-
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setCompressing(true);
-    try {
-      const compressed = await compressImageFile(file);
-      onPhotoReady(compressed);
-    } catch {
-      alert('Gagal memproses foto.');
-    } finally {
-      setCompressing(false);
-      e.target.value = '';
-    }
-  };
-
-  return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <label className="text-xs font-bold text-zinc-800">{label} *</label>
-        {!photoUrl && <span className="text-[11px] font-bold text-rose-600">Wajib foto</span>}
-      </div>
-
-      <input
-        ref={cameraInputRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        onChange={handleFile}
-        className="hidden"
-      />
-      <input
-        ref={galleryInputRef}
-        type="file"
-        accept="image/*"
-        onChange={handleFile}
-        className="hidden"
-      />
-
-      {photoUrl ? (
-        <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-400 bg-zinc-950">
-          <img src={photoUrl} alt="Preview" className="w-full max-h-48 object-contain" />
-          <div className="absolute top-2 left-2 px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-bold flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" />
-            Foto Siap
-          </div>
-          <button
-            type="button"
-            onClick={onClear}
-            className="absolute top-2 right-2 p-1 rounded-lg bg-zinc-950/80 text-white hover:bg-rose-600 cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      ) : (
-        <div className="rounded-2xl border-2 border-dashed border-zinc-200 bg-zinc-50 p-4 text-center space-y-2.5">
-          <p className="text-xs font-bold text-zinc-700">
-            {compressing ? 'Mengompres foto...' : 'Foto Kondisi Alat Sekarang'}
-          </p>
-          <div className="flex items-center justify-center gap-2">
-            <button
-              type="button"
-              disabled={compressing}
-              onClick={() => cameraInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-            >
-              <Camera className="w-3.5 h-3.5" />
-              Kamera
-            </button>
-            <button
-              type="button"
-              disabled={compressing}
-              onClick={() => galleryInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-bold cursor-pointer"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Galeri
-            </button>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-};
-
-// --- Modal: Borrow Form ---
 const BorrowFormModal: React.FC<{
   store: AppStore;
   equipment: Equipment;
   onClose: () => void;
 }> = ({ store, equipment, onClose }) => {
   const [borrowerName, setBorrowerName] = useState('');
-  const [pickedUpAt, setPickedUpAt] = useState(getTodayDateTimeLocal());
-  const [dueReturnAt, setDueReturnAt] = useState('2026-12-20T18:00');
+  const [pickedUpAt, setPickedUpAt] = useState(() => getDateTimeLocalOffset(0));
+  const [dueReturnAt, setDueReturnAt] = useState(() => getDateTimeLocalOffset(1));
   const [pickupConditionNote, setPickupConditionNote] = useState('');
   const [pickupPhotoUrl, setPickupPhotoUrl] = useState('');
 
@@ -410,7 +327,7 @@ const BorrowFormModal: React.FC<{
               type="text"
               required
               autoFocus
-              placeholder="Nama kamu / PIC"
+              placeholder="Nama lengkap / PIC"
               value={borrowerName}
               onChange={(e) => setBorrowerName(e.target.value)}
               className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm"
@@ -455,7 +372,7 @@ const BorrowFormModal: React.FC<{
             />
           </div>
 
-          <MandatoryPhotoCapture
+          <CameraCapture
             label="Foto Alat saat Diambil"
             photoUrl={pickupPhotoUrl}
             onPhotoReady={setPickupPhotoUrl}
@@ -484,7 +401,6 @@ const BorrowFormModal: React.FC<{
   );
 };
 
-// --- Modal: Return Form ---
 const ReturnFormModal: React.FC<{
   store: AppStore;
   equipment: Equipment;
@@ -563,7 +479,7 @@ const ReturnFormModal: React.FC<{
             />
           </div>
 
-          <MandatoryPhotoCapture
+          <CameraCapture
             label="Foto Alat saat Dikembalikan"
             photoUrl={returnPhotoUrl}
             onPhotoReady={setReturnPhotoUrl}

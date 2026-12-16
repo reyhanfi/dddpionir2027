@@ -5,7 +5,6 @@ import {
   FolderKanban,
   Lock,
   LockOpen,
-  RotateCcw,
   Sparkles,
 } from 'lucide-react';
 import { SubdivisionIcon } from './components/DomainIcons';
@@ -54,24 +53,14 @@ export function App() {
         {currentRoute.page === 'HOME' && (
           <div className="space-y-5">
             {/* Compact Header */}
-            <header className="hero-mesh rounded-3xl p-5 text-white shadow-lg shadow-zinc-900/10 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-white/12 ring-1 ring-white/20 flex items-center justify-center shrink-0">
-                  <Sparkles className="w-5 h-5 text-indigo-300" />
-                </div>
-                <div>
-                  <h1 className="text-lg font-extrabold tracking-tight leading-tight">DDD Hub</h1>
-                  <p className="text-xs text-zinc-300 font-medium mt-0.5">TechFest 2026</p>
-                </div>
+            <header className="hero-mesh rounded-3xl p-5 text-white shadow-lg shadow-zinc-900/10 flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-white/12 ring-1 ring-white/20 flex items-center justify-center shrink-0">
+                <Sparkles className="w-5 h-5 text-indigo-300" />
               </div>
-
-              <button
-                onClick={store.resetDemoData}
-                title="Reset Demo"
-                className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-200 transition-colors cursor-pointer"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
+              <div>
+                <h1 className="text-lg font-extrabold tracking-tight leading-tight">DDD Hub</h1>
+                <p className="text-xs text-zinc-300 font-medium mt-0.5">PIONIR 2027</p>
+              </div>
             </header>
 
             {/* Info & Agenda Umum */}

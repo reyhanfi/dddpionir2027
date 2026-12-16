@@ -156,7 +156,14 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
 
       {/* Equipment Cards */}
       <div className="space-y-2.5">
-        {items.length === 0 ? (
+        {store.equipment.length === 0 ? (
+          <button
+            onClick={() => setShowAddModal(true)}
+            className="w-full py-10 rounded-3xl border-2 border-dashed border-zinc-200 hover:border-zinc-300 bg-white/60 text-xs font-bold text-zinc-400 hover:text-zinc-700 transition-colors cursor-pointer"
+          >
+            + Tambah alat pertama
+          </button>
+        ) : items.length === 0 ? (
           <div className="card-modern rounded-2xl p-8 text-center space-y-2">
             <p className="text-xs font-bold text-zinc-500">Alat tidak ditemukan</p>
             {hasActiveFilter && (

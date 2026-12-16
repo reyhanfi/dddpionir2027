@@ -27,8 +27,6 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({ store, section, onCl
       title: title.trim(),
       url: url.trim(),
       kind: detectedKind,
-      source: 'INTERNAL',
-      status: 'INFO',
     });
     onClose();
   };

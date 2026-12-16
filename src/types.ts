@@ -1,7 +1,5 @@
 export type Subdivision = 'DESIGN' | 'DEKOR' | 'EDITING' | 'DOKUM';
-export type LinkSource = 'INTERNAL' | 'ACARA' | 'HUMPUB' | 'MATERI';
 export type LinkKind = 'DOCS' | 'SHEETS' | 'DRIVE' | 'FIGMA' | 'CANVA' | 'OTHER';
-export type LinkStatus = 'INFO' | 'BARU' | 'PROSES' | 'REVISI' | 'SELESAI';
 
 export interface HubLink {
   id: string;
@@ -9,9 +7,6 @@ export interface HubLink {
   title: string;
   url: string;
   kind: LinkKind;
-  source: LinkSource;
-  status: LinkStatus;
-  dueLabel?: string;
   createdAt: string;
 }
 
@@ -43,8 +38,8 @@ export interface EquipmentLoan {
   equipmentId: string;
   borrowerName: string;
   status: LoanStatus;
-  pickedUpAt: string; // YYYY-MM-DDTHH:mm or ISO
-  dueReturnAt: string; // YYYY-MM-DDTHH:mm or YYYY-MM-DD
+  pickedUpAt: string;
+  dueReturnAt: string;
   returnedAt?: string;
   pickupConditionNote?: string;
   pickupPhotoUrl: string;

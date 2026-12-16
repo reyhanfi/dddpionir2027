@@ -286,25 +286,36 @@ const BorrowFormModal: React.FC<{
   const [dueReturnAt, setDueReturnAt] = useState(() => getDateTimeLocalOffset(1));
   const [pickupConditionNote, setPickupConditionNote] = useState('');
   const [pickupPhotoUrl, setPickupPhotoUrl] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   const canSubmit =
+    !submitting &&
     Boolean(borrowerName.trim()) &&
     Boolean(pickedUpAt) &&
     Boolean(dueReturnAt) &&
     Boolean(pickupPhotoUrl);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    store.borrowEquipment({
-      equipmentId: equipment.id,
-      borrowerName: borrowerName.trim(),
-      pickedUpAt,
-      dueReturnAt,
-      pickupConditionNote: pickupConditionNote.trim() || undefined,
-      pickupPhotoUrl,
-    });
-    onClose();
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await store.borrowEquipment({
+        equipmentId: equipment.id,
+        borrowerName: borrowerName.trim(),
+        pickedUpAt,
+        dueReturnAt,
+        pickupConditionNote: pickupConditionNote.trim() || undefined,
+        pickupPhotoUrl,
+      });
+      onClose();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan peminjaman.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -379,9 +390,16 @@ const BorrowFormModal: React.FC<{
             onClear={() => setPickupPhotoUrl('')}
           />
 
+          {submitError && (
+            <p className="text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl">
+              {submitError}
+            </p>
+          )}
+
           <div className="pt-1 flex justify-end gap-2">
             <button
               type="button"
+              disabled={submitting}
               onClick={onClose}
               className="px-4 py-2 rounded-xl text-zinc-500 text-xs font-bold cursor-pointer"
             >
@@ -392,7 +410,7 @@ const BorrowFormModal: React.FC<{
               disabled={!canSubmit}
               className="px-5 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
             >
-              Konfirmasi Pinjam
+              {submitting ? 'Mengunggah foto...' : 'Konfirmasi Pinjam'}
             </button>
           </div>
         </form>
@@ -410,19 +428,29 @@ const ReturnFormModal: React.FC<{
   const [hasIssue, setHasIssue] = useState(false);
   const [returnConditionNote, setReturnConditionNote] = useState('');
   const [returnPhotoUrl, setReturnPhotoUrl] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const canSubmit = Boolean(returnPhotoUrl);
+  const canSubmit = !submitting && Boolean(returnPhotoUrl);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
-    store.returnEquipment({
-      loanId: loan.id,
-      hasIssue,
-      returnConditionNote: returnConditionNote.trim() || 'Kembali ke sekre dalam kondisi baik',
-      returnPhotoUrl,
-    });
-    onClose();
+    setSubmitting(true);
+    setSubmitError(null);
+    try {
+      await store.returnEquipment({
+        loanId: loan.id,
+        hasIssue,
+        returnConditionNote: returnConditionNote.trim() || 'Kembali ke sekre dalam kondisi baik',
+        returnPhotoUrl,
+      });
+      onClose();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan pengembalian.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -486,9 +514,16 @@ const ReturnFormModal: React.FC<{
             onClear={() => setReturnPhotoUrl('')}
           />
 
+          {submitError && (
+            <p className="text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl">
+              {submitError}
+            </p>
+          )}
+
           <div className="pt-1 flex justify-end gap-2">
             <button
               type="button"
+              disabled={submitting}
               onClick={onClose}
               className="px-4 py-2 rounded-xl text-zinc-500 text-xs font-bold cursor-pointer"
             >
@@ -501,7 +536,7 @@ const ReturnFormModal: React.FC<{
                 hasIssue ? 'bg-rose-600' : 'bg-emerald-600'
               }`}
             >
-              Selesai & Taruh di Sekre
+              {submitting ? 'Mengunggah foto...' : 'Selesai & Taruh di Sekre'}
             </button>
           </div>
         </form>

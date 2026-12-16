@@ -5,6 +5,7 @@ import {
   FolderKanban,
   Lock,
   LockOpen,
+  RefreshCw,
   Sparkles,
 } from 'lucide-react';
 import { SubdivisionIcon } from './components/DomainIcons';
@@ -53,15 +54,34 @@ export function App() {
         {currentRoute.page === 'HOME' && (
           <div className="space-y-5">
             {/* Compact Header */}
-            <header className="hero-mesh rounded-3xl p-5 text-white shadow-lg shadow-zinc-900/10 flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-white/12 ring-1 ring-white/20 flex items-center justify-center shrink-0">
-                <Sparkles className="w-5 h-5 text-indigo-300" />
+            <header className="hero-mesh rounded-3xl p-5 text-white shadow-lg shadow-zinc-900/10 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-2xl bg-white/12 ring-1 ring-white/20 flex items-center justify-center shrink-0">
+                  <Sparkles className="w-5 h-5 text-indigo-300" />
+                </div>
+                <div>
+                  <h1 className="text-lg font-extrabold tracking-tight leading-tight">DDD Hub</h1>
+                  <p className="text-xs text-zinc-300 font-medium mt-0.5">PIONIR 2027</p>
+                </div>
               </div>
-              <div>
-                <h1 className="text-lg font-extrabold tracking-tight leading-tight">DDD Hub</h1>
-                <p className="text-xs text-zinc-300 font-medium mt-0.5">PIONIR 2027</p>
-              </div>
+
+              {store.isCloudConnected && (
+                <button
+                  onClick={store.refreshData}
+                  disabled={store.loading}
+                  title="Sinkronkan data"
+                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-zinc-200 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className={`w-4 h-4 ${store.loading ? 'animate-spin' : ''}`} />
+                </button>
+              )}
             </header>
+
+            {store.syncError && (
+              <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                {store.syncError}
+              </div>
+            )}
 
             {/* Info & Agenda Umum */}
             <button

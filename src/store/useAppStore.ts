@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { isSupabaseConfigured, supabase, uploadEquipmentPhoto } from '../lib/supabase';
 import {
   Equipment,
   EquipmentCategory,
@@ -13,7 +14,7 @@ import { detectLinkKind } from '../utils/labels';
 const STORAGE_KEY = 'ddd_pionir_2027_v1';
 const SESSION_UNLOCK_KEY = 'ddd_pionir_2027_unlocked';
 
-// Password internal per subdivisi (ubah langsung di sini atau via env Vite)
+// Password internal per subdivisi (ubah di sini atau via Environment Variables Vercel)
 export const SUBDIVISION_PASSWORDS: Record<Subdivision, string> = {
   DESIGN: import.meta.env.VITE_PASS_DESIGN || 'design27',
   DEKOR: import.meta.env.VITE_PASS_DEKOR || 'dekor27',
@@ -46,7 +47,7 @@ function getInitialUnlocked(): Subdivision[] {
   return [];
 }
 
-function getInitialState(): PersistedState {
+function getLocalState(): PersistedState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -68,11 +69,80 @@ function makeId(prefix: string): string {
 }
 
 export function useAppStore() {
-  const [state, setState] = useState<PersistedState>(getInitialState);
+  const [state, setState] = useState<PersistedState>(() =>
+    isSupabaseConfigured ? EMPTY_STATE : getLocalState()
+  );
   const [unlockedSubdivisions, setUnlockedSubdivisions] =
     useState<Subdivision[]>(getInitialUnlocked);
+  const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
+  const [syncError, setSyncError] = useState<string | null>(null);
+
+  const fetchFromSupabase = useCallback(async () => {
+    if (!supabase) return;
+    setLoading(true);
+    setSyncError(null);
+    try {
+      const [linksRes, eqRes, loansRes] = await Promise.all([
+        supabase.from('hub_links').select('*').order('created_at', { ascending: false }),
+        supabase.from('equipment').select('*').order('created_at', { ascending: false }),
+        supabase.from('equipment_loans').select('*').order('created_at', { ascending: false }),
+      ]);
+
+      if (linksRes.error) throw linksRes.error;
+      if (eqRes.error) throw eqRes.error;
+      if (loansRes.error) throw loansRes.error;
+
+      const links: HubLink[] = (linksRes.data ?? []).map((row) => ({
+        id: row.id,
+        section: row.section,
+        title: row.title,
+        url: row.url,
+        kind: row.kind,
+        createdAt: row.created_at,
+      }));
+
+      const equipment: Equipment[] = (eqRes.data ?? []).map((row) => ({
+        id: row.id,
+        name: row.name,
+        category: row.category,
+        ownerName: row.owner_name,
+        ownerContact: row.owner_contact ?? undefined,
+        accessoriesList: row.accessories_list ?? undefined,
+        createdAt: row.created_at,
+      }));
+
+      const loans: EquipmentLoan[] = (loansRes.data ?? []).map((row) => ({
+        id: row.id,
+        equipmentId: row.equipment_id,
+        borrowerName: row.borrower_name,
+        status: row.status,
+        pickedUpAt: row.picked_up_at,
+        dueReturnAt: row.due_return_at,
+        returnedAt: row.returned_at ?? undefined,
+        pickupConditionNote: row.pickup_condition_note ?? undefined,
+        pickupPhotoUrl: row.pickup_photo_url,
+        returnConditionNote: row.return_condition_note ?? undefined,
+        returnPhotoUrl: row.return_photo_url ?? undefined,
+      }));
+
+      setState({ links, equipment, loans });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal sinkronisasi ke Supabase';
+      setSyncError(msg);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
+    if (isSupabaseConfigured) {
+      fetchFromSupabase();
+    }
+  }, [fetchFromSupabase]);
+
+  // Persist locally only when running without Supabase
+  useEffect(() => {
+    if (isSupabaseConfigured) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -106,7 +176,7 @@ export function useAppStore() {
   };
 
   // --- LINKS ---
-  const addLink = (input: {
+  const addLink = async (input: {
     section: 'UMUM' | Subdivision;
     title: string;
     url: string;
@@ -121,14 +191,38 @@ export function useAppStore() {
       kind: input.kind ?? detectLinkKind(normalizedUrl),
       createdAt: new Date().toISOString(),
     };
+
     setState((prev) => ({ ...prev, links: [newLink, ...prev.links] }));
+
+    if (supabase) {
+      const { error } = await supabase.from('hub_links').insert({
+        id: newLink.id,
+        section: newLink.section,
+        title: newLink.title,
+        url: newLink.url,
+        kind: newLink.kind,
+        created_at: newLink.createdAt,
+      });
+      if (error) {
+        setSyncError(`Gagal simpan link: ${error.message}`);
+        fetchFromSupabase();
+      }
+    }
   };
 
-  const deleteLink = (linkId: string) => {
+  const deleteLink = async (linkId: string) => {
     setState((prev) => ({
       ...prev,
       links: prev.links.filter((l) => l.id !== linkId),
     }));
+
+    if (supabase) {
+      const { error } = await supabase.from('hub_links').delete().eq('id', linkId);
+      if (error) {
+        setSyncError(`Gagal hapus link: ${error.message}`);
+        fetchFromSupabase();
+      }
+    }
   };
 
   // --- EQUIPMENT ---
@@ -140,7 +234,7 @@ export function useAppStore() {
     return getEquipmentActiveLoan(equipmentId) ? 'DIPINJAM' : 'DI_SEKRE';
   };
 
-  const addEquipment = (input: {
+  const addEquipment = async (input: {
     name: string;
     category: EquipmentCategory;
     ownerName: string;
@@ -152,18 +246,44 @@ export function useAppStore() {
       ...input,
       createdAt: new Date().toISOString(),
     };
+
     setState((prev) => ({ ...prev, equipment: [newEq, ...prev.equipment] }));
+
+    if (supabase) {
+      const { error } = await supabase.from('equipment').insert({
+        id: newEq.id,
+        name: newEq.name,
+        category: newEq.category,
+        owner_name: newEq.ownerName,
+        owner_contact: newEq.ownerContact ?? null,
+        accessories_list: newEq.accessoriesList ?? null,
+        created_at: newEq.createdAt,
+      });
+      if (error) {
+        setSyncError(`Gagal tambah alat: ${error.message}`);
+        fetchFromSupabase();
+      }
+    }
     return newEq;
   };
 
-  const deleteEquipment = (equipmentId: string) => {
+  const deleteEquipment = async (equipmentId: string) => {
     setState((prev) => ({
       ...prev,
       equipment: prev.equipment.filter((e) => e.id !== equipmentId),
+      loans: prev.loans.filter((l) => l.equipmentId !== equipmentId),
     }));
+
+    if (supabase) {
+      const { error } = await supabase.from('equipment').delete().eq('id', equipmentId);
+      if (error) {
+        setSyncError(`Gagal hapus alat: ${error.message}`);
+        fetchFromSupabase();
+      }
+    }
   };
 
-  const borrowEquipment = (input: {
+  const borrowEquipment = async (input: {
     equipmentId: string;
     borrowerName: string;
     pickedUpAt: string;
@@ -171,6 +291,7 @@ export function useAppStore() {
     pickupConditionNote?: string;
     pickupPhotoUrl: string;
   }) => {
+    const publicPhotoUrl = await uploadEquipmentPhoto(input.pickupPhotoUrl, 'pickup');
     const newLoan: EquipmentLoan = {
       id: makeId('ln'),
       equipmentId: input.equipmentId,
@@ -179,27 +300,63 @@ export function useAppStore() {
       pickedUpAt: input.pickedUpAt,
       dueReturnAt: input.dueReturnAt,
       pickupConditionNote: input.pickupConditionNote || undefined,
-      pickupPhotoUrl: input.pickupPhotoUrl,
+      pickupPhotoUrl: publicPhotoUrl,
     };
+
+    if (supabase) {
+      const { error } = await supabase.from('equipment_loans').insert({
+        id: newLoan.id,
+        equipment_id: newLoan.equipmentId,
+        borrower_name: newLoan.borrowerName,
+        status: newLoan.status,
+        picked_up_at: newLoan.pickedUpAt,
+        due_return_at: newLoan.dueReturnAt,
+        pickup_condition_note: newLoan.pickupConditionNote ?? null,
+        pickup_photo_url: newLoan.pickupPhotoUrl,
+      });
+      if (error) {
+        throw new Error(`Gagal simpan peminjaman: ${error.message}`);
+      }
+    }
+
     setState((prev) => ({ ...prev, loans: [newLoan, ...prev.loans] }));
   };
 
-  const returnEquipment = (input: {
+  const returnEquipment = async (input: {
     loanId: string;
     hasIssue: boolean;
     returnConditionNote?: string;
     returnPhotoUrl: string;
   }) => {
+    const publicPhotoUrl = await uploadEquipmentPhoto(input.returnPhotoUrl, 'return');
+    const returnedAt = new Date().toISOString();
+    const nextStatus = input.hasIssue ? 'ISSUE_REPORTED' : 'RETURNED';
+
+    if (supabase) {
+      const { error } = await supabase
+        .from('equipment_loans')
+        .update({
+          status: nextStatus,
+          returned_at: returnedAt,
+          return_condition_note: input.returnConditionNote ?? null,
+          return_photo_url: publicPhotoUrl,
+        })
+        .eq('id', input.loanId);
+      if (error) {
+        throw new Error(`Gagal simpan pengembalian: ${error.message}`);
+      }
+    }
+
     setState((prev) => ({
       ...prev,
       loans: prev.loans.map((l) =>
         l.id === input.loanId
           ? {
               ...l,
-              status: input.hasIssue ? 'ISSUE_REPORTED' : 'RETURNED',
-              returnedAt: new Date().toISOString(),
+              status: nextStatus,
+              returnedAt,
               returnConditionNote: input.returnConditionNote || undefined,
-              returnPhotoUrl: input.returnPhotoUrl,
+              returnPhotoUrl: publicPhotoUrl,
             }
           : l
       ),
@@ -210,6 +367,10 @@ export function useAppStore() {
     links: state.links,
     equipment: state.equipment,
     loans: state.loans,
+    loading,
+    syncError,
+    isCloudConnected: isSupabaseConfigured,
+    refreshData: fetchFromSupabase,
     isSubdivisionUnlocked,
     verifySubdivisionPassword,
     lockSubdivision,

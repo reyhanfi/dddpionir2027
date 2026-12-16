@@ -12,7 +12,7 @@ import {
 import { detectLinkKind } from '../utils/labels';
 
 const STORAGE_KEY = 'ddd_pionir_2027_v1';
-const SESSION_UNLOCK_KEY = 'ddd_pionir_2027_unlocked';
+const DEVICE_UNLOCK_KEY = 'ddd_pionir_2027_device_unlocked';
 
 // Password internal per subdivisi (ubah di sini atau via Environment Variables Vercel)
 export const SUBDIVISION_PASSWORDS: Record<Subdivision, string> = {
@@ -36,7 +36,7 @@ const EMPTY_STATE: PersistedState = {
 
 function getInitialUnlocked(): Subdivision[] {
   try {
-    const raw = sessionStorage.getItem(SESSION_UNLOCK_KEY);
+    const raw = localStorage.getItem(DEVICE_UNLOCK_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (Array.isArray(parsed)) return parsed as Subdivision[];
@@ -178,7 +178,7 @@ export function useAppStore() {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(SESSION_UNLOCK_KEY, JSON.stringify(unlockedSubdivisions));
+      localStorage.setItem(DEVICE_UNLOCK_KEY, JSON.stringify(unlockedSubdivisions));
     } catch {
       // ignore
     }

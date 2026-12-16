@@ -135,9 +135,35 @@ export function useAppStore() {
   }, []);
 
   useEffect(() => {
-    if (isSupabaseConfigured) {
-      fetchFromSupabase();
-    }
+    const client = supabase;
+    if (!isSupabaseConfigured || !client) return;
+    fetchFromSupabase();
+
+    // Realtime subscription: auto-update across all connected devices
+    const channel = client
+      .channel('ddd-hub-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'hub_links' }, () => {
+        fetchFromSupabase();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'equipment' }, () => {
+        fetchFromSupabase();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'equipment_loans' }, () => {
+        fetchFromSupabase();
+      })
+      .subscribe();
+
+    const handleVisible = () => {
+      if (document.visibilityState === 'visible') {
+        fetchFromSupabase();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisible);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisible);
+      client.removeChannel(channel);
+    };
   }, [fetchFromSupabase]);
 
   // Persist locally only when running without Supabase

@@ -70,3 +70,28 @@ create policy "Public read equipment photos" on storage.objects
 drop policy if exists "Public upload equipment photos" on storage.objects;
 create policy "Public upload equipment photos" on storage.objects
   for insert with check (bucket_id = 'equipment-photos');
+
+-- 7. Aktifkan Realtime agar perubahan otomatis tampil di semua device
+do $$
+begin
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and tablename = 'hub_links'
+  ) then
+    alter publication supabase_realtime add table public.hub_links;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and tablename = 'equipment'
+  ) then
+    alter publication supabase_realtime add table public.equipment;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and tablename = 'equipment_loans'
+  ) then
+    alter publication supabase_realtime add table public.equipment_loans;
+  end if;
+end $$;

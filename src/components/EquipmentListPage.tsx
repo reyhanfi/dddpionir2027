@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ArrowLeft,
+  CalendarRange,
   ChevronDown,
   ChevronRight,
   History,
@@ -20,6 +21,7 @@ interface EquipmentListPageProps {
   store: AppStore;
   onBack: () => void;
   onSelectEquipment: (equipmentId: string) => void;
+  onOpenBooking: () => void;
   onOpenHistory: () => void;
 }
 
@@ -29,6 +31,7 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
   store,
   onBack,
   onSelectEquipment,
+  onOpenBooking,
   onOpenHistory,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
@@ -80,21 +83,44 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
         </button>
       </div>
 
-      {/* Title & History Button */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-extrabold text-zinc-950 leading-tight">List Alat</h2>
-          <p className="text-xs text-zinc-400 font-medium mt-0.5">
-            {diSekreCount} di sekre · {dipinjamCount} dipinjam
-          </p>
-        </div>
+      {/* Title */}
+      <div>
+        <h2 className="text-lg font-extrabold text-zinc-950 leading-tight">List Alat</h2>
+        <p className="text-xs text-zinc-400 font-medium mt-0.5">
+          {diSekreCount} di sekre · {dipinjamCount} dipinjam
+        </p>
+      </div>
+
+      {/* Branch Buttons: Booking Timeline & Riwayat */}
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          onClick={onOpenBooking}
+          className="card-modern rounded-2xl p-3 flex items-center justify-between gap-2 text-left group active:scale-[0.99] transition-all cursor-pointer"
+        >
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-indigo-500/12 text-indigo-600 flex items-center justify-center shrink-0">
+              <CalendarRange className="w-4 h-4" />
+            </div>
+            <span className="text-xs font-extrabold text-zinc-900 truncate group-hover:text-indigo-600">
+              Booking Alat
+            </span>
+          </div>
+          <ChevronRight className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
+        </button>
 
         <button
           onClick={onOpenHistory}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/80 text-xs font-bold text-zinc-700 cursor-pointer"
+          className="card-modern rounded-2xl p-3 flex items-center justify-between gap-2 text-left group active:scale-[0.99] transition-all cursor-pointer"
         >
-          <History className="w-3.5 h-3.5 text-indigo-600" />
-          Riwayat Peminjaman
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0">
+              <History className="w-4 h-4" />
+            </div>
+            <span className="text-xs font-extrabold text-zinc-900 truncate group-hover:text-indigo-600">
+              Riwayat
+            </span>
+          </div>
+          <ChevronRight className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
         </button>
       </div>
 

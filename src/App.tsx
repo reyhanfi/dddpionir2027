@@ -9,6 +9,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { SubdivisionIcon } from './components/DomainIcons';
+import { EquipmentBookingPage } from './components/EquipmentBookingPage';
 import { EquipmentDetailPage } from './components/EquipmentDetailPage';
 import { EquipmentListPage } from './components/EquipmentListPage';
 import { LoanHistoryPage } from './components/LoanHistoryPage';
@@ -48,9 +49,15 @@ export function App() {
   ).length;
   const dipinjamCount = store.equipment.length - diSekreCount;
 
+  const isWidePage = currentRoute.page === 'EQUIPMENT_BOOKING';
+
   return (
     <div className="min-h-screen bg-[#f6f7fb] text-zinc-950">
-      <div className="max-w-lg mx-auto px-4 py-7 sm:py-10">
+      <div
+        className={`mx-auto px-4 py-7 sm:py-10 transition-all ${
+          isWidePage ? 'max-w-3xl' : 'max-w-lg'
+        }`}
+      >
         {currentRoute.page === 'HOME' && (
           <div className="space-y-5">
             {/* Compact Header */}
@@ -187,6 +194,7 @@ export function App() {
             onSelectEquipment={(equipmentId) =>
               pushRoute({ page: 'EQUIPMENT_DETAIL', equipmentId })
             }
+            onOpenBooking={() => pushRoute({ page: 'EQUIPMENT_BOOKING' })}
             onOpenHistory={() => pushRoute({ page: 'LOAN_HISTORY' })}
           />
         )}
@@ -197,9 +205,21 @@ export function App() {
             store={store}
             equipmentId={currentRoute.equipmentId}
             onBack={goBack}
+            onOpenBooking={(preselectEquipmentId) =>
+              pushRoute({ page: 'EQUIPMENT_BOOKING', preselectEquipmentId })
+            }
             onOpenEquipmentHistory={(filterEquipmentId) =>
               pushRoute({ page: 'LOAN_HISTORY', filterEquipmentId })
             }
+          />
+        )}
+
+        {/* BRANCH: EQUIPMENT BOOKING TIMELINE */}
+        {currentRoute.page === 'EQUIPMENT_BOOKING' && (
+          <EquipmentBookingPage
+            store={store}
+            preselectEquipmentId={currentRoute.preselectEquipmentId}
+            onBack={goBack}
           />
         )}
 

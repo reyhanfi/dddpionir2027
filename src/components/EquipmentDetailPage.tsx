@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
+  CalendarRange,
   Camera,
   CheckCircle2,
   ChevronRight,
@@ -30,6 +31,7 @@ interface EquipmentDetailPageProps {
   store: AppStore;
   equipmentId: string;
   onBack: () => void;
+  onOpenBooking: (equipmentId: string) => void;
   onOpenEquipmentHistory: (equipmentId: string) => void;
 }
 
@@ -37,6 +39,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
   store,
   equipmentId,
   onBack,
+  onOpenBooking,
   onOpenEquipmentHistory,
 }) => {
   const equipment = store.equipment.find((e) => e.id === equipmentId);
@@ -226,22 +229,42 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
         </button>
       )}
 
-      {/* Branch Button: History for this item */}
-      <button
-        onClick={() => onOpenEquipmentHistory(equipment.id)}
-        className="w-full card-modern rounded-2xl p-3.5 flex items-center justify-between text-left group cursor-pointer"
-      >
-        <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 flex items-center justify-center">
-            <History className="w-4 h-4" />
+      {/* Branch Buttons: Booking & History for this item */}
+      <div className="space-y-2">
+        <button
+          onClick={() => onOpenBooking(equipment.id)}
+          className="w-full card-modern rounded-2xl p-3.5 flex items-center justify-between text-left group cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-indigo-500/12 text-indigo-600 flex items-center justify-center">
+              <CalendarRange className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-zinc-900">Jadwal & Booking Alat Ini</p>
+              <p className="text-[11px] text-zinc-400">
+                {store.bookings.filter((b) => b.equipmentId === equipment.id).length} jadwal booking
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm font-bold text-zinc-900">Riwayat Alat Ini</p>
-            <p className="text-[11px] text-zinc-400">{historyCount} catatan peminjaman</p>
+          <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-zinc-600" />
+        </button>
+
+        <button
+          onClick={() => onOpenEquipmentHistory(equipment.id)}
+          className="w-full card-modern rounded-2xl p-3.5 flex items-center justify-between text-left group cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center">
+              <History className="w-4 h-4" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-zinc-900">Riwayat Alat Ini</p>
+              <p className="text-[11px] text-zinc-400">{historyCount} catatan peminjaman</p>
+            </div>
           </div>
-        </div>
-        <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-zinc-600" />
-      </button>
+          <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-zinc-600" />
+        </button>
+      </div>
 
       {showBorrowModal && (
         <BorrowFormModal

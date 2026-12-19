@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase, uploadEquipmentPhoto } from '../lib/supabase';
 import {
   Equipment,
+  EquipmentBooking,
   EquipmentCategory,
   EquipmentLoan,
   EquipmentStatus,
@@ -26,12 +27,14 @@ interface PersistedState {
   links: HubLink[];
   equipment: Equipment[];
   loans: EquipmentLoan[];
+  bookings: EquipmentBooking[];
 }
 
 const EMPTY_STATE: PersistedState = {
   links: [],
   equipment: [],
   loans: [],
+  bookings: [],
 };
 
 function getInitialUnlocked(): Subdivision[] {
@@ -56,6 +59,7 @@ function getLocalState(): PersistedState {
         links: Array.isArray(parsed.links) ? parsed.links : [],
         equipment: Array.isArray(parsed.equipment) ? parsed.equipment : [],
         loans: Array.isArray(parsed.loans) ? parsed.loans : [],
+        bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
       };
     }
   } catch {
@@ -82,15 +86,17 @@ export function useAppStore() {
     setLoading(true);
     setSyncError(null);
     try {
-      const [linksRes, eqRes, loansRes] = await Promise.all([
+      const [linksRes, eqRes, loansRes, bookingsRes] = await Promise.all([
         supabase.from('hub_links').select('*').order('created_at', { ascending: false }),
         supabase.from('equipment').select('*').order('created_at', { ascending: false }),
         supabase.from('equipment_loans').select('*').order('created_at', { ascending: false }),
+        supabase.from('equipment_bookings').select('*').order('start_at', { ascending: true }),
       ]);
 
       if (linksRes.error) throw linksRes.error;
       if (eqRes.error) throw eqRes.error;
       if (loansRes.error) throw loansRes.error;
+      if (bookingsRes.error) throw bookingsRes.error;
 
       const links: HubLink[] = (linksRes.data ?? []).map((row) => ({
         id: row.id,
@@ -125,7 +131,17 @@ export function useAppStore() {
         returnPhotoUrl: row.return_photo_url ?? undefined,
       }));
 
-      setState({ links, equipment, loans });
+      const bookings: EquipmentBooking[] = (bookingsRes.data ?? []).map((row) => ({
+        id: row.id,
+        equipmentId: row.equipment_id,
+        bookerName: row.booker_name,
+        purpose: row.purpose,
+        startAt: row.start_at,
+        endAt: row.end_at,
+        createdAt: row.created_at,
+      }));
+
+      setState({ links, equipment, loans, bookings });
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal sinkronisasi ke Supabase';
       setSyncError(msg);
@@ -149,6 +165,9 @@ export function useAppStore() {
         fetchFromSupabase();
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'equipment_loans' }, () => {
+        fetchFromSupabase();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'equipment_bookings' }, () => {
         fetchFromSupabase();
       })
       .subscribe();
@@ -298,6 +317,7 @@ export function useAppStore() {
       ...prev,
       equipment: prev.equipment.filter((e) => e.id !== equipmentId),
       loans: prev.loans.filter((l) => l.equipmentId !== equipmentId),
+      bookings: prev.bookings.filter((b) => b.equipmentId !== equipmentId),
     }));
 
     if (supabase) {
@@ -389,10 +409,61 @@ export function useAppStore() {
     }));
   };
 
+  // --- BOOKINGS ---
+  const addBooking = async (input: {
+    equipmentId: string;
+    bookerName: string;
+    purpose: string;
+    startAt: string;
+    endAt: string;
+  }) => {
+    const newBooking: EquipmentBooking = {
+      id: makeId('bk'),
+      ...input,
+      createdAt: new Date().toISOString(),
+    };
+
+    if (supabase) {
+      const { error } = await supabase.from('equipment_bookings').insert({
+        id: newBooking.id,
+        equipment_id: newBooking.equipmentId,
+        booker_name: newBooking.bookerName,
+        purpose: newBooking.purpose,
+        start_at: newBooking.startAt,
+        end_at: newBooking.endAt,
+        created_at: newBooking.createdAt,
+      });
+      if (error) {
+        throw new Error(`Gagal simpan booking: ${error.message}`);
+      }
+    }
+
+    setState((prev) => ({
+      ...prev,
+      bookings: [...prev.bookings, newBooking].sort((a, b) => a.startAt.localeCompare(b.startAt)),
+    }));
+  };
+
+  const deleteBooking = async (bookingId: string) => {
+    setState((prev) => ({
+      ...prev,
+      bookings: prev.bookings.filter((b) => b.id !== bookingId),
+    }));
+
+    if (supabase) {
+      const { error } = await supabase.from('equipment_bookings').delete().eq('id', bookingId);
+      if (error) {
+        setSyncError(`Gagal hapus booking: ${error.message}`);
+        fetchFromSupabase();
+      }
+    }
+  };
+
   return {
     links: state.links,
     equipment: state.equipment,
     loans: state.loans,
+    bookings: state.bookings,
     loading,
     syncError,
     isCloudConnected: isSupabaseConfigured,
@@ -408,6 +479,8 @@ export function useAppStore() {
     deleteEquipment,
     borrowEquipment,
     returnEquipment,
+    addBooking,
+    deleteBooking,
   };
 }
 

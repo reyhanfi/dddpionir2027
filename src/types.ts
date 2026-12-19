@@ -47,9 +47,20 @@ export interface EquipmentLoan {
   returnPhotoUrl?: string;
 }
 
+export interface EquipmentBooking {
+  id: string;
+  equipmentId: string;
+  bookerName: string;
+  purpose: string;
+  startAt: string; // YYYY-MM-DDTHH:mm
+  endAt: string;   // YYYY-MM-DDTHH:mm
+  createdAt: string;
+}
+
 export type RouteView =
   | { page: 'HOME' }
   | { page: 'LINKS'; section: 'UMUM' | Subdivision }
   | { page: 'EQUIPMENT_LIST' }
   | { page: 'EQUIPMENT_DETAIL'; equipmentId: string }
+  | { page: 'EQUIPMENT_BOOKING'; preselectEquipmentId?: string }
   | { page: 'LOAN_HISTORY'; filterEquipmentId?: string };

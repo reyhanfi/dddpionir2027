@@ -40,10 +40,22 @@ create table if not exists public.equipment_loans (
   created_at timestamptz not null default now()
 );
 
+-- 3b. Tabel Booking / Jadwal Pemakaian Alat
+create table if not exists public.equipment_bookings (
+  id text primary key,
+  equipment_id text not null references public.equipment(id) on delete cascade,
+  booker_name text not null,
+  purpose text not null,
+  start_at text not null,
+  end_at text not null,
+  created_at timestamptz not null default now()
+);
+
 -- 4. Aktifkan RLS & Izinkan Akses Publik untuk Hub Panitia
 alter table public.hub_links enable row level security;
 alter table public.equipment enable row level security;
 alter table public.equipment_loans enable row level security;
+alter table public.equipment_bookings enable row level security;
 
 drop policy if exists "Public access hub_links" on public.hub_links;
 create policy "Public access hub_links" on public.hub_links
@@ -55,6 +67,10 @@ create policy "Public access equipment" on public.equipment
 
 drop policy if exists "Public access equipment_loans" on public.equipment_loans;
 create policy "Public access equipment_loans" on public.equipment_loans
+  for all using (true) with check (true);
+
+drop policy if exists "Public access equipment_bookings" on public.equipment_bookings;
+create policy "Public access equipment_bookings" on public.equipment_bookings
   for all using (true) with check (true);
 
 -- 5. Buat Bucket Storage Publik untuk Foto Alat
@@ -93,5 +109,12 @@ begin
     where pubname = 'supabase_realtime' and tablename = 'equipment_loans'
   ) then
     alter publication supabase_realtime add table public.equipment_loans;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and tablename = 'equipment_bookings'
+  ) then
+    alter publication supabase_realtime add table public.equipment_bookings;
   end if;
 end $$;

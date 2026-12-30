@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { AppStore } from '../store/useAppStore';
-import { LinkKind, Subdivision } from '../types';
+import { LinkKind, LinkSection } from '../types';
 import { detectLinkKind, LINK_KIND_META, SUBDIVISION_META } from '../utils/labels';
 import { LinkKindIcon } from './DomainIcons';
 
 interface AddLinkModalProps {
   store: AppStore;
-  section: 'UMUM' | Subdivision;
+  section: LinkSection;
   onClose: () => void;
 }
 
@@ -17,7 +17,12 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({ store, section, onCl
   const [manualKind, setManualKind] = useState<LinkKind | null>(null);
 
   const detectedKind = manualKind ?? detectLinkKind(url);
-  const sectionLabel = section === 'UMUM' ? 'Info & Agenda' : SUBDIVISION_META[section].label;
+  const sectionLabel =
+    section === 'JUNDAN'
+      ? 'jundan'
+      : section === 'UMUM'
+        ? 'Info & Agenda'
+        : SUBDIVISION_META[section].label;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

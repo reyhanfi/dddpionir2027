@@ -8,20 +8,25 @@ import {
   EquipmentStatus,
   HubLink,
   LinkKind,
+  LinkSection,
   Subdivision,
 } from '../types';
 import { detectLinkKind } from '../utils/labels';
 
 const STORAGE_KEY = 'ddd_pionir_2027_v1';
 const DEVICE_UNLOCK_KEY = 'ddd_pionir_2027_device_unlocked';
+const ORGANIZER_UNLOCK_KEY = 'ddd_pionir_2027_organizer_unlocked';
 
-// Password internal per subdivisi (ubah di sini atau via Environment Variables Vercel)
+// Password internal per subdivisi & organizer (ubah di sini atau via Environment Variables Vercel)
 export const SUBDIVISION_PASSWORDS: Record<Subdivision, string> = {
   DESIGN: import.meta.env.VITE_PASS_DESIGN || 'design27',
   DEKOR: import.meta.env.VITE_PASS_DEKOR || 'dekor27',
   EDITING: import.meta.env.VITE_PASS_EDITING || 'editing27',
   DOKUM: import.meta.env.VITE_PASS_DOKUM || 'dokum27',
 };
+
+export const ORGANIZER_PASSWORD: string =
+  import.meta.env.VITE_PASS_ORGANIZER || 'organizer27';
 
 interface PersistedState {
   links: HubLink[];
@@ -48,6 +53,14 @@ function getInitialUnlocked(): Subdivision[] {
     // ignore
   }
   return [];
+}
+
+function getInitialOrganizer(): boolean {
+  try {
+    return localStorage.getItem(ORGANIZER_UNLOCK_KEY) === 'true';
+  } catch {
+    return false;
+  }
 }
 
 function getLocalState(): PersistedState {
@@ -78,6 +91,7 @@ export function useAppStore() {
   );
   const [unlockedSubdivisions, setUnlockedSubdivisions] =
     useState<Subdivision[]>(getInitialUnlocked);
+  const [isOrganizer, setIsOrganizer] = useState<boolean>(getInitialOrganizer);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [syncError, setSyncError] = useState<string | null>(null);
 
@@ -203,6 +217,31 @@ export function useAppStore() {
     }
   }, [unlockedSubdivisions]);
 
+  useEffect(() => {
+    try {
+      if (isOrganizer) {
+        localStorage.setItem(ORGANIZER_UNLOCK_KEY, 'true');
+      } else {
+        localStorage.removeItem(ORGANIZER_UNLOCK_KEY);
+      }
+    } catch {
+      // ignore
+    }
+  }, [isOrganizer]);
+
+  // --- ORGANIZER ROLE ---
+  const verifyOrganizerPassword = (inputPassword: string): boolean => {
+    if (inputPassword.trim() === ORGANIZER_PASSWORD) {
+      setIsOrganizer(true);
+      return true;
+    }
+    return false;
+  };
+
+  const logoutOrganizer = () => {
+    setIsOrganizer(false);
+  };
+
   // --- SUBDIVISION PASSWORDS ---
   const isSubdivisionUnlocked = (sub: Subdivision): boolean => {
     return unlockedSubdivisions.includes(sub);
@@ -222,7 +261,7 @@ export function useAppStore() {
 
   // --- LINKS ---
   const addLink = async (input: {
-    section: 'UMUM' | Subdivision;
+    section: LinkSection;
     title: string;
     url: string;
     kind?: LinkKind;
@@ -468,6 +507,9 @@ export function useAppStore() {
     syncError,
     isCloudConnected: isSupabaseConfigured,
     refreshData: fetchFromSupabase,
+    isOrganizer,
+    verifyOrganizerPassword,
+    logoutOrganizer,
     isSubdivisionUnlocked,
     verifySubdivisionPassword,
     lockSubdivision,

@@ -3,15 +3,21 @@
 -- Copy-paste seluruh isi file ini ke SQL Editor di Supabase lalu klik RUN
 -- ============================================================
 
--- 1. Tabel Link Subdivisi & Info Umum
+-- 1. Tabel Link Subdivisi, Info Umum & Jundan (Organizer)
 create table if not exists public.hub_links (
   id text primary key,
-  section text not null check (section in ('UMUM', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM')),
+  section text not null check (section in ('JUNDAN', 'UMUM', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM')),
   title text not null,
   url text not null,
   kind text not null default 'OTHER',
   created_at timestamptz not null default now()
 );
+
+alter table public.hub_links
+  drop constraint if exists hub_links_section_check;
+alter table public.hub_links
+  add constraint hub_links_section_check
+  check (section in ('JUNDAN', 'UMUM', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM'));
 
 -- 2. Tabel Daftar Alat Dokum
 create table if not exists public.equipment (

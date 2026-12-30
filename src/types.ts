@@ -1,9 +1,10 @@
 export type Subdivision = 'DESIGN' | 'DEKOR' | 'EDITING' | 'DOKUM';
+export type LinkSection = 'JUNDAN' | 'UMUM' | Subdivision;
 export type LinkKind = 'DOCS' | 'SHEETS' | 'DRIVE' | 'FIGMA' | 'CANVA' | 'OTHER';
 
 export interface HubLink {
   id: string;
-  section: 'UMUM' | Subdivision;
+  section: LinkSection;
   title: string;
   url: string;
   kind: LinkKind;
@@ -59,7 +60,7 @@ export interface EquipmentBooking {
 
 export type RouteView =
   | { page: 'HOME' }
-  | { page: 'LINKS'; section: 'UMUM' | Subdivision }
+  | { page: 'LINKS'; section: LinkSection }
   | { page: 'EQUIPMENT_LIST' }
   | { page: 'EQUIPMENT_DETAIL'; equipmentId: string }
   | { page: 'EQUIPMENT_BOOKING'; preselectEquipmentId?: string }

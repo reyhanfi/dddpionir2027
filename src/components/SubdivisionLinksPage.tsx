@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Archive,
   ArrowLeft,
   ChevronDown,
   ExternalLink,
@@ -11,14 +12,14 @@ import {
   X,
 } from 'lucide-react';
 import { AppStore } from '../store/useAppStore';
-import { HubLink, LinkKind, Subdivision } from '../types';
+import { HubLink, LinkKind, LinkSection } from '../types';
 import { LINK_KIND_META, SUBDIVISION_META } from '../utils/labels';
 import { AddLinkModal } from './AddLinkModal';
 import { LinkKindIcon, SubdivisionIcon } from './DomainIcons';
 
 interface SubdivisionLinksPageProps {
   store: AppStore;
-  section: 'UMUM' | Subdivision;
+  section: LinkSection;
   onBack: () => void;
 }
 
@@ -43,7 +44,14 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
     return true;
   });
 
-  const title = section === 'UMUM' ? 'Info & Agenda' : SUBDIVISION_META[section].label;
+  const isJundan = section === 'JUNDAN';
+  const isUmum = section === 'UMUM';
+  const isSubdivision = !isJundan && !isUmum;
+  const title = isJundan
+    ? 'jundan'
+    : isUmum
+      ? 'Info & Agenda'
+      : SUBDIVISION_META[section].label;
   const hasActiveFilter = kindFilter !== 'ALL' || Boolean(searchQuery.trim());
 
   return (
@@ -59,7 +67,7 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
         </button>
 
         <div className="flex items-center gap-1.5">
-          {section !== 'UMUM' && (
+          {isSubdivision && !store.isOrganizer && (
             <button
               onClick={() => {
                 store.lockSubdivision(section);
@@ -86,12 +94,16 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
       <div className="card-modern rounded-3xl p-4 flex items-center gap-3">
         <div
           className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
-            section === 'UMUM'
-              ? 'bg-zinc-950 text-indigo-300'
-              : SUBDIVISION_META[section].iconBg
+            isJundan
+              ? 'bg-amber-500/14 text-amber-600'
+              : isUmum
+                ? 'bg-zinc-950 text-indigo-300'
+                : SUBDIVISION_META[section].iconBg
           }`}
         >
-          {section === 'UMUM' ? (
+          {isJundan ? (
+            <Archive className="w-5 h-5" />
+          ) : isUmum ? (
             <FolderKanban className="w-5 h-5" />
           ) : (
             <SubdivisionIcon sub={section} className="w-5 h-5" />
@@ -169,6 +181,7 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
             <LinkCard
               key={item.id}
               item={item}
+              canDelete={store.isOrganizer}
               onDelete={() => store.deleteLink(item.id)}
             />
           ))
@@ -188,8 +201,9 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
 
 const LinkCard: React.FC<{
   item: HubLink;
+  canDelete: boolean;
   onDelete: () => void;
-}> = ({ item, onDelete }) => {
+}> = ({ item, canDelete, onDelete }) => {
   const kindMeta = LINK_KIND_META[item.kind];
 
   return (
@@ -213,14 +227,16 @@ const LinkCard: React.FC<{
         </div>
       </a>
 
-      <button
-        type="button"
-        onClick={onDelete}
-        title="Hapus link"
-        className="p-1.5 rounded-lg text-zinc-300 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
-      >
-        <Trash2 className="w-4 h-4" />
-      </button>
+      {canDelete && (
+        <button
+          type="button"
+          onClick={onDelete}
+          title="Hapus link"
+          className="p-1.5 rounded-lg text-zinc-300 hover:text-rose-600 hover:bg-rose-50 cursor-pointer shrink-0"
+        >
+          <Trash2 className="w-4 h-4" />
+        </button>
+      )}
     </div>
   );
 };

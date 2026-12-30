@@ -7,6 +7,7 @@ interface ImportMetaEnv {
   readonly VITE_PASS_DEKOR?: string;
   readonly VITE_PASS_EDITING?: string;
   readonly VITE_PASS_DOKUM?: string;
+  readonly VITE_PASS_ORGANIZER?: string;
 }
 
 interface ImportMeta {

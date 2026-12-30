@@ -4,7 +4,6 @@ import {
   ArrowLeft,
   Calendar,
   CalendarRange,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock,
@@ -17,6 +16,7 @@ import { AppStore } from '../store/useAppStore';
 import { Equipment, EquipmentBooking, EquipmentLoan } from '../types';
 import { formatDateTimeId } from '../utils/labels';
 import { EquipmentCategoryIcon } from './DomainIcons';
+import { Select } from './Select';
 
 interface EquipmentBookingPageProps {
   store: AppStore;
@@ -274,22 +274,16 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
         </div>
 
         {store.equipment.length > 0 && (
-          <div className="relative max-w-[200px] w-full sm:w-auto">
-            <select
-              value={equipmentFilter}
-              onChange={(e) => setEquipmentFilter(e.target.value)}
-              aria-label="Filter alat"
-              className="select truncate"
-            >
-              <option value="ALL">Semua Alat ({store.equipment.length})</option>
-              {store.equipment.map((eq) => (
-                <option key={eq.id} value={eq.id}>
-                  {eq.name}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-3)] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-          </div>
+          <Select
+            value={equipmentFilter}
+            onChange={setEquipmentFilter}
+            ariaLabel="Filter alat"
+            className="w-full max-w-[220px]"
+            options={[
+              { value: 'ALL', label: `Semua Alat (${store.equipment.length})` },
+              ...store.equipment.map((eq) => ({ value: eq.id, label: eq.name })),
+            ]}
+          />
         )}
       </div>
 
@@ -655,18 +649,15 @@ const CreateBookingModal: React.FC<{
         <form onSubmit={handleSubmit} className="modal-body">
           <div>
             <label className="field-label">Pilih Alat *</label>
-            <select
-              required
+            <Select
               value={equipmentId}
-              onChange={(e) => setEquipmentId(e.target.value)}
-              className="select"
-            >
-              {store.equipment.map((eq) => (
-                <option key={eq.id} value={eq.id}>
-                  {eq.name} ({eq.ownerName})
-                </option>
-              ))}
-            </select>
+              onChange={setEquipmentId}
+              ariaLabel="Pilih alat"
+              options={store.equipment.map((eq) => ({
+                value: eq.id,
+                label: `${eq.name} (${eq.ownerName})`,
+              }))}
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

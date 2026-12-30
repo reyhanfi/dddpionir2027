@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   Calendar,
   Camera,
-  ChevronDown,
   ChevronRight,
   User as UserIcon,
   X,
@@ -12,6 +11,7 @@ import { AppStore } from '../store/useAppStore';
 import { Equipment, EquipmentLoan } from '../types';
 import { formatDateTimeId, LOAN_STATUS_META } from '../utils/labels';
 import { EquipmentCategoryIcon } from './DomainIcons';
+import { Select } from './Select';
 
 interface LoanHistoryPageProps {
   store: AppStore;
@@ -59,19 +59,17 @@ export const LoanHistoryPage: React.FC<LoanHistoryPageProps> = ({
           </p>
         </div>
 
-        <div className="relative shrink-0">
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'BORROWED' | 'DONE')}
-            aria-label="Filter riwayat"
-            className="select"
-          >
-            <option value="ALL">Semua</option>
-            <option value="BORROWED">Dipinjam</option>
-            <option value="DONE">Selesai</option>
-          </select>
-          <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-3)] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-        </div>
+        <Select
+          value={statusFilter}
+          onChange={(v) => setStatusFilter(v as 'ALL' | 'BORROWED' | 'DONE')}
+          ariaLabel="Filter riwayat"
+          className="w-[124px] shrink-0"
+          options={[
+            { value: 'ALL', label: 'Semua' },
+            { value: 'BORROWED', label: 'Dipinjam' },
+            { value: 'DONE', label: 'Selesai' },
+          ]}
+        />
       </div>
 
       {/* Compact History Cards -> Click for Side-by-Side Photos */}

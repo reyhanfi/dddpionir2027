@@ -71,7 +71,7 @@ export function App() {
 
   const handleOpenSubdivision = (sub: Subdivision) => {
     if (store.isOrganizer || store.isSubdivisionUnlocked(sub)) {
-      navigate({ page: 'LINKS', section: sub });
+      pushRoute({ page: 'LINKS', section: sub });
     } else {
       setPendingUnlockSub(sub);
     }
@@ -79,11 +79,11 @@ export function App() {
 
   const handleOpenSection = (section: LinkSection) => {
     if (section === 'JUNDAN') {
-      if (store.isOrganizer) navigate({ page: 'LINKS', section });
+      if (store.isOrganizer) pushRoute({ page: 'LINKS', section });
       return;
     }
     if (section === 'UMUM') {
-      navigate({ page: 'LINKS', section });
+      pushRoute({ page: 'LINKS', section });
       return;
     }
     handleOpenSubdivision(section);
@@ -216,7 +216,7 @@ export function App() {
             <span className="side-sec">Peralatan</span>
             <button
               type="button"
-              onClick={() => navigate({ page: 'EQUIPMENT_LIST' })}
+              onClick={() => pushRoute({ page: 'EQUIPMENT_LIST' })}
               className="side-a"
               data-active={activeKey === 'EQUIPMENT_LIST' || undefined}
             >
@@ -225,7 +225,7 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={() => navigate({ page: 'EQUIPMENT_BOOKING' })}
+              onClick={() => pushRoute({ page: 'EQUIPMENT_BOOKING' })}
               className="side-a"
               data-active={activeKey === 'EQUIPMENT_BOOKING' || undefined}
             >
@@ -234,7 +234,7 @@ export function App() {
             </button>
             <button
               type="button"
-              onClick={() => navigate({ page: 'LOAN_HISTORY' })}
+              onClick={() => pushRoute({ page: 'LOAN_HISTORY' })}
               className="side-a"
               data-active={activeKey === 'LOAN_HISTORY' || undefined}
             >
@@ -658,8 +658,8 @@ export function App() {
                 onSelectEquipment={(equipmentId) =>
                   pushRoute({ page: 'EQUIPMENT_DETAIL', equipmentId })
                 }
-                onOpenBooking={() => navigate({ page: 'EQUIPMENT_BOOKING' })}
-                onOpenHistory={() => navigate({ page: 'LOAN_HISTORY' })}
+                onOpenBooking={() => pushRoute({ page: 'EQUIPMENT_BOOKING' })}
+                onOpenHistory={() => pushRoute({ page: 'LOAN_HISTORY' })}
               />
             )}
 
@@ -707,7 +707,7 @@ export function App() {
           onSuccess={() => {
             const target = pendingUnlockSub;
             setPendingUnlockSub(null);
-            navigate({ page: 'LINKS', section: target });
+            pushRoute({ page: 'LINKS', section: target });
           }}
           onClose={() => setPendingUnlockSub(null)}
         />

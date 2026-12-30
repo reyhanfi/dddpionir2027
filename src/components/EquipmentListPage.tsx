@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   CalendarRange,
-  ChevronDown,
   ChevronRight,
   History,
   Plus,
@@ -16,6 +15,7 @@ import {
   EQUIPMENT_STATUS_META,
 } from '../utils/labels';
 import { EquipmentCategoryIcon } from './DomainIcons';
+import { Select } from './Select';
 
 interface EquipmentListPageProps {
   store: AppStore;
@@ -166,36 +166,29 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
         </div>
 
         <div className="grid grid-cols-2 gap-2">
-          <div className="relative">
-            <select
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value as 'ALL' | EquipmentCategory)}
-              aria-label="Filter kategori alat"
-              className="select"
-            >
-              <option value="ALL">Semua Kategori</option>
-              {EQUIPMENT_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {EQUIPMENT_CATEGORY_LABEL[cat]}
-                </option>
-              ))}
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-3)] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-          </div>
+          <Select
+            value={categoryFilter}
+            onChange={(v) => setCategoryFilter(v as 'ALL' | EquipmentCategory)}
+            ariaLabel="Filter kategori alat"
+            options={[
+              { value: 'ALL', label: 'Semua Kategori' },
+              ...EQUIPMENT_CATEGORIES.map((cat) => ({
+                value: cat,
+                label: EQUIPMENT_CATEGORY_LABEL[cat],
+              })),
+            ]}
+          />
 
-          <div className="relative">
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as 'ALL' | EquipmentStatus)}
-              aria-label="Filter status alat"
-              className="select"
-            >
-              <option value="ALL">Semua Status ({store.equipment.length})</option>
-              <option value="DI_SEKRE">Di Sekre ({diSekreCount})</option>
-              <option value="DIPINJAM">Dipinjam ({dipinjamCount})</option>
-            </select>
-            <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-3)] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
-          </div>
+          <Select
+            value={statusFilter}
+            onChange={(v) => setStatusFilter(v as 'ALL' | EquipmentStatus)}
+            ariaLabel="Filter status alat"
+            options={[
+              { value: 'ALL', label: `Semua Status (${store.equipment.length})` },
+              { value: 'DI_SEKRE', label: `Di Sekre (${diSekreCount})` },
+              { value: 'DIPINJAM', label: `Dipinjam (${dipinjamCount})` },
+            ]}
+          />
         </div>
       </div>
 
@@ -326,17 +319,15 @@ const AddEquipmentModal: React.FC<{ store: AppStore; onClose: () => void }> = ({
             </div>
             <div>
               <label className="field-label">Kategori</label>
-              <select
+              <Select
                 value={category}
-                onChange={(e) => setCategory(e.target.value as EquipmentCategory)}
-                className="select"
-              >
-                {Object.entries(EQUIPMENT_CATEGORY_LABEL).map(([k, v]) => (
-                  <option key={k} value={k}>
-                    {v}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => setCategory(v as EquipmentCategory)}
+                ariaLabel="Kategori alat"
+                options={Object.entries(EQUIPMENT_CATEGORY_LABEL).map(([k, v]) => ({
+                  value: k,
+                  label: v,
+                }))}
+              />
             </div>
           </div>
 

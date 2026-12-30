@@ -15,6 +15,7 @@ import { HubLink, LinkKind, LinkSection } from '../types';
 import { LINK_KIND_META, SUBDIVISION_META } from '../utils/labels';
 import { AddLinkModal } from './AddLinkModal';
 import { LinkKindIcon, SubdivisionIcon } from './DomainIcons';
+import { Select } from './Select';
 
 interface SubdivisionLinksPageProps {
   store: AppStore;
@@ -135,29 +136,19 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
           )}
         </div>
 
-        <div className="relative shrink-0">
-          <select
-            value={kindFilter}
-            onChange={(e) => setKindFilter(e.target.value as 'ALL' | LinkKind)}
-            aria-label="Filter jenis dokumen"
-            className="select"
-          >
-            <option value="ALL">Semua Jenis</option>
-            {LINK_KINDS.map((kind) => (
-              <option key={kind} value={kind}>
-                {LINK_KIND_META[kind].label}
-              </option>
-            ))}
-          </select>
-          <svg
-            className="w-3 h-3 text-[var(--ink-3)] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2"
-            viewBox="0 0 12 12"
-            fill="none"
-            aria-hidden
-          >
-            <path d="M2.5 4.5L6 8l3.5-3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </div>
+        <Select
+          value={kindFilter}
+          onChange={(v) => setKindFilter(v as 'ALL' | LinkKind)}
+          ariaLabel="Filter jenis dokumen"
+          className="w-[148px] shrink-0"
+          options={[
+            { value: 'ALL', label: 'Semua Jenis' },
+            ...LINK_KINDS.map((kind) => ({
+              value: kind,
+              label: LINK_KIND_META[kind].label,
+            })),
+          ]}
+        />
       </div>
 
       {/* Links List */}

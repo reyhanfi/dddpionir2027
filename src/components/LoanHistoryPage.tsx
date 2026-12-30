@@ -39,27 +39,24 @@ export const LoanHistoryPage: React.FC<LoanHistoryPageProps> = ({
   });
 
   return (
-    <div className="space-y-4">
+    <div key="loan-history" className="space-y-4">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2">
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/80 text-xs font-bold text-zinc-700 cursor-pointer"
-        >
+        <button onClick={onBack} className="btn btn-secondary">
           <ArrowLeft className="w-3.5 h-3.5" />
           Kembali
         </button>
       </div>
 
       {/* Header + Filter Dropdown */}
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-extrabold text-zinc-950 leading-tight">
+      <div className="flex items-end justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-tight">
             Riwayat Peminjaman
           </h2>
-          {filteredEquipment && (
-            <p className="text-xs text-zinc-400 font-medium mt-0.5">{filteredEquipment.name}</p>
-          )}
+          <p className="meta-text mt-1 truncate">
+            {filteredEquipment ? filteredEquipment.name : `${loans.length} catatan`}
+          </p>
         </div>
 
         <div className="relative shrink-0">
@@ -67,21 +64,23 @@ export const LoanHistoryPage: React.FC<LoanHistoryPageProps> = ({
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'BORROWED' | 'DONE')}
             aria-label="Filter riwayat"
-            className="appearance-none rounded-2xl bg-white border border-zinc-200/90 pl-3.5 pr-8 py-2 text-xs font-bold text-zinc-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"
+            className="select"
           >
             <option value="ALL">Semua</option>
             <option value="BORROWED">Dipinjam</option>
             <option value="DONE">Selesai</option>
           </select>
-          <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+          <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-3)] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
         </div>
       </div>
 
       {/* Compact History Cards -> Click for Side-by-Side Photos */}
-      <div className="space-y-2.5">
+      <div className="grid gap-2 lg:grid-cols-2 stagger">
         {loans.length === 0 ? (
-          <div className="card-modern rounded-2xl p-8 text-center">
-            <p className="text-xs font-bold text-zinc-400">Belum ada riwayat peminjaman</p>
+          <div className="card-flat px-5 py-8 text-center lg:col-span-2">
+            <p className="text-[13px] font-semibold text-[var(--ink-3)]">
+              Belum ada riwayat peminjaman
+            </p>
           </div>
         ) : (
           loans.map((loan) => {
@@ -91,23 +90,23 @@ export const LoanHistoryPage: React.FC<LoanHistoryPageProps> = ({
               <button
                 key={loan.id}
                 onClick={() => setSelectedLoan(loan)}
-                className="w-full card-modern rounded-2xl p-3.5 flex items-center justify-between gap-3 text-left group transition-all active:scale-[0.99] cursor-pointer"
+                className="card-modern w-full p-3.5 flex items-center justify-between gap-3 text-left group active:scale-[0.99] tone-neutral"
               >
                 <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0">
+                  <span className="tile">
                     {eq ? (
                       <EquipmentCategoryIcon cat={eq.category} className="w-4 h-4" />
                     ) : (
                       <Camera className="w-4 h-4" />
                     )}
-                  </div>
+                  </span>
                   <div className="min-w-0">
-                    <p className="text-sm font-bold text-zinc-950 truncate group-hover:text-indigo-600">
+                    <p className="text-[14px] font-semibold text-[var(--ink)] truncate">
                       {eq?.name ?? 'Alat'}
                     </p>
-                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-zinc-400 mt-0.5">
-                      <span className="inline-flex items-center gap-1 text-zinc-600 font-semibold">
-                        <UserIcon className="w-3 h-3 text-zinc-400" />
+                    <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[var(--ink-3)] mt-0.5">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink-2)]">
+                        <UserIcon className="w-3 h-3 text-[var(--ink-3)]" />
                         {loan.borrowerName}
                       </span>
                       <span className="inline-flex items-center gap-1">
@@ -119,13 +118,11 @@ export const LoanHistoryPage: React.FC<LoanHistoryPageProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full ${statusMeta.badge}`}
-                  >
-                    <span className={`w-1.5 h-1.5 rounded-full ${statusMeta.dot}`} />
+                  <span className="tag" data-tone={statusMeta.tone}>
+                    <i />
                     {statusMeta.label}
                   </span>
-                  <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-zinc-600" />
+                  <ChevronRight className="w-4 h-4 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" />
                 </div>
               </button>
             );
@@ -150,40 +147,42 @@ const LoanDetailPhotosModal: React.FC<{
   equipment?: Equipment;
   onClose: () => void;
 }> = ({ loan, equipment, onClose }) => (
-  <div className="fixed inset-0 z-50 bg-zinc-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div className="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-      <div className="px-5 py-4 border-b border-zinc-100 flex items-center justify-between">
-        <div>
-          <h3 className="font-extrabold text-zinc-950 text-sm">{equipment?.name ?? 'Alat'}</h3>
-          <p className="text-[11px] text-zinc-500">
-            Peminjam: <strong>{loan.borrowerName}</strong> · Pemilik: {equipment?.ownerName ?? '-'}
+  <div className="modal-overlay">
+    <div className="modal-sheet wide">
+      <div className="modal-head">
+        <div className="min-w-0">
+          <h3 className="text-[15px] font-semibold text-[var(--ink)] truncate">
+            {equipment?.name ?? 'Alat'}
+          </h3>
+          <p className="text-[12px] text-[var(--ink-3)] truncate">
+            Peminjam: <strong className="font-semibold text-[var(--ink-2)]">{loan.borrowerName}</strong> · Pemilik:{' '}
+            {equipment?.ownerName ?? '-'}
           </p>
         </div>
-        <button
-          onClick={onClose}
-          className="p-1.5 rounded-xl text-zinc-400 hover:bg-zinc-100 cursor-pointer"
-        >
+        <button onClick={onClose} aria-label="Tutup" className="modal-x">
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      <div className="p-5 overflow-y-auto space-y-4">
+      <div className="modal-body">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Pickup */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-800">
+            <div className="flex items-center justify-between gap-2 text-[12px]">
+              <span className="tag" data-tone="warn">
                 Diambil
               </span>
-              <span className="text-[11px] text-zinc-400">{formatDateTimeId(loan.pickedUpAt)}</span>
+              <span className="text-[11px] text-[var(--ink-3)]">
+                {formatDateTimeId(loan.pickedUpAt)}
+              </span>
             </div>
             <img
               src={loan.pickupPhotoUrl}
               alt="Foto Diambil"
-              className="w-full h-52 object-contain rounded-2xl bg-zinc-950"
+              className="w-full h-52 object-contain rounded-[14px] bg-[var(--hero-hill)]"
             />
             {loan.pickupConditionNote && (
-              <p className="text-xs text-zinc-600 bg-zinc-50 p-3 rounded-xl">
+              <p className="text-[12px] text-[var(--ink-2)] info-box">
                 {loan.pickupConditionNote}
               </p>
             )}
@@ -191,11 +190,11 @@ const LoanDetailPhotosModal: React.FC<{
 
           {/* Return */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-bold px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-800">
+            <div className="flex items-center justify-between gap-2 text-[12px]">
+              <span className="tag" data-tone="good">
                 Dikembalikan
               </span>
-              <span className="text-[11px] text-zinc-400">
+              <span className="text-[11px] text-[var(--ink-3)]">
                 {loan.returnedAt
                   ? formatDateTimeId(loan.returnedAt)
                   : `Target ${formatDateTimeId(loan.dueReturnAt)}`}
@@ -206,18 +205,18 @@ const LoanDetailPhotosModal: React.FC<{
                 <img
                   src={loan.returnPhotoUrl}
                   alt="Foto Dikembalikan"
-                  className="w-full h-52 object-contain rounded-2xl bg-zinc-950"
+                  className="w-full h-52 object-contain rounded-[14px] bg-[var(--hero-hill)]"
                 />
                 {loan.returnConditionNote && (
-                  <p className="text-xs text-zinc-600 bg-zinc-50 p-3 rounded-xl">
+                  <p className="text-[12px] text-[var(--ink-2)] info-box">
                     {loan.returnConditionNote}
                   </p>
                 )}
               </>
             ) : (
-              <div className="h-52 rounded-2xl border-2 border-dashed border-zinc-200 bg-zinc-50 flex flex-col items-center justify-center text-zinc-400 gap-1.5">
+              <div className="h-52 rounded-[14px] border-2 border-dashed border-[var(--border)] bg-[var(--surface-2)] flex flex-col items-center justify-center text-[var(--ink-3)] gap-1.5">
                 <Camera className="w-6 h-6" />
-                <p className="text-xs font-semibold">Masih dipinjam</p>
+                <p className="text-[12px] font-semibold">Masih dipinjam</p>
               </div>
             )}
           </div>

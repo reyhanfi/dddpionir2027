@@ -162,8 +162,10 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <label className="text-xs font-bold text-zinc-800">{label} *</label>
-        {!photoUrl && <span className="text-[11px] font-bold text-rose-600">Wajib foto</span>}
+        <label className="text-[12px] font-semibold text-[var(--ink)]">{label} *</label>
+        {!photoUrl && (
+          <span className="text-[11px] font-semibold text-[var(--crit-ink)]">Wajib foto</span>
+        )}
       </div>
 
       {/* Fallback native file inputs */}
@@ -185,9 +187,9 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
 
       {/* State 1: Captured Photo Preview */}
       {photoUrl ? (
-        <div className="relative rounded-2xl overflow-hidden border-2 border-emerald-400 bg-zinc-950">
+        <div className="relative rounded-[14px] overflow-hidden border-2 border-[var(--accent)] bg-[var(--hero-hill)]">
           <img src={photoUrl} alt="Preview Foto" className="w-full max-h-56 object-contain" />
-          <div className="absolute top-2 left-2 px-2.5 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-bold flex items-center gap-1 shadow-sm">
+          <div className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-[10px] font-semibold flex items-center gap-1 shadow-sm">
             <CheckCircle2 className="w-3 h-3" />
             Foto Siap
           </div>
@@ -195,14 +197,15 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
             type="button"
             onClick={onClear}
             title="Hapus & foto ulang"
-            className="absolute top-2 right-2 p-1.5 rounded-lg bg-zinc-950/80 text-white hover:bg-rose-600 cursor-pointer"
+            aria-label="Hapus foto"
+            className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 text-white hover:bg-[var(--crit)] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       ) : cameraActive ? (
         /* State 2: Live Active Camera Viewfinder */
-        <div className="rounded-2xl overflow-hidden bg-zinc-950 border border-zinc-800 space-y-0">
+        <div className="rounded-[14px] overflow-hidden bg-black">
           <div className="relative">
             <video
               ref={videoRef}
@@ -211,8 +214,8 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               muted
               className="w-full h-60 object-cover bg-black"
             />
-            <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-950/70 backdrop-blur-xs text-white text-[10px] font-bold">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+            <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-white text-[10px] font-semibold">
+              <span className="w-2 h-2 rounded-full bg-[var(--hero-sun)] animate-pulse" />
               Kamera Aktif
             </div>
             <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
@@ -220,7 +223,8 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 type="button"
                 onClick={handleToggleFacing}
                 title="Ganti Kamera Depan/Belakang"
-                className="p-2 rounded-xl bg-zinc-950/70 hover:bg-zinc-900 text-white backdrop-blur-xs cursor-pointer"
+                aria-label="Ganti kamera"
+                className="p-2 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-sm cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
@@ -228,28 +232,29 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 type="button"
                 onClick={stopStream}
                 title="Tutup Kamera"
-                className="p-2 rounded-xl bg-zinc-950/70 hover:bg-rose-600 text-white backdrop-blur-xs cursor-pointer"
+                aria-label="Tutup kamera"
+                className="p-2 rounded-full bg-black/60 hover:bg-[var(--crit)] text-white backdrop-blur-sm cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
           </div>
 
-          <div className="p-3 bg-zinc-950 flex items-center justify-center">
+          <div className="p-3 bg-black flex items-center justify-center">
             <button
               type="button"
               onClick={handleCaptureFrame}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-white hover:bg-zinc-100 text-zinc-950 text-xs font-extrabold shadow-md active:scale-95 transition-transform cursor-pointer"
+              className="btn btn-primary"
             >
-              <span className="w-3 h-3 rounded-full bg-emerald-500 ring-2 ring-emerald-200" />
+              <span className="w-3 h-3 rounded-full bg-[var(--accent-ink)]" />
               Ambil Foto
             </button>
           </div>
         </div>
       ) : (
         /* State 3: Idle Capture Box */
-        <div className="rounded-2xl border-2 border-dashed border-zinc-200 bg-zinc-50 p-4 text-center space-y-3">
-          <p className="text-xs font-bold text-zinc-700">
+        <div className="rounded-[14px] border-2 border-dashed border-[var(--border)] bg-[var(--surface-2)] p-4 text-center space-y-3">
+          <p className="text-[12px] font-semibold text-[var(--ink-2)]">
             {starting
               ? 'Mengaktifkan kamera...'
               : compressing
@@ -262,7 +267,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               type="button"
               disabled={starting || compressing}
               onClick={() => startLiveCamera('environment')}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+              className="btn btn-primary btn-sm"
             >
               <Camera className="w-3.5 h-3.5" />
               Buka Kamera
@@ -272,7 +277,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               type="button"
               disabled={starting || compressing}
               onClick={() => galleryInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200 text-zinc-700 text-xs font-bold cursor-pointer"
+              className="btn btn-secondary btn-sm"
             >
               <Upload className="w-3.5 h-3.5" />
               Galeri
@@ -280,15 +285,15 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
           </div>
 
           {errorMsg && (
-            <div className="text-left p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 space-y-1.5">
+            <div className="text-left p-2.5 rounded-[12px] bg-[var(--warn-bg)] text-[11px] text-[var(--warn-ink)] space-y-1.5">
               <div className="flex items-start gap-1.5">
-                <AlertCircle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+                <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>{errorMsg}</span>
               </div>
               <button
                 type="button"
                 onClick={() => nativeCameraInputRef.current?.click()}
-                className="underline font-bold text-amber-950 cursor-pointer"
+                className="underline font-semibold cursor-pointer"
               >
                 Coba Kamera Bawaan HP
               </button>

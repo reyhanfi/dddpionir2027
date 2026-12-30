@@ -49,15 +49,12 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
 
   if (!equipment) {
     return (
-      <div className="space-y-4">
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-zinc-200 text-xs font-bold text-zinc-700 cursor-pointer"
-        >
+      <div key="equipment-missing" className="space-y-4 lg:mx-auto lg:max-w-2xl">
+        <button onClick={onBack} className="btn btn-secondary">
           <ArrowLeft className="w-3.5 h-3.5" />
           List Alat
         </button>
-        <div className="card-modern rounded-2xl p-8 text-center text-xs font-bold text-zinc-500">
+        <div className="card-flat px-5 py-8 text-center text-[13px] font-semibold text-[var(--ink-2)]">
           Alat tidak ditemukan.
         </div>
       </div>
@@ -79,13 +76,10 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
   };
 
   return (
-    <div className="space-y-4">
+    <div key={`equipment-${equipment.id}`} className="space-y-4 lg:mx-auto lg:max-w-2xl">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2">
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/80 text-xs font-bold text-zinc-700 cursor-pointer"
-        >
+        <button onClick={onBack} className="btn btn-secondary">
           <ArrowLeft className="w-3.5 h-3.5" />
           List Alat
         </button>
@@ -95,58 +89,51 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
             <button
               onClick={handleDeleteEquipment}
               title="Hapus Alat"
-              className="p-2 rounded-xl bg-white hover:bg-rose-50 border border-zinc-200/80 text-zinc-400 hover:text-rose-600 cursor-pointer"
+              aria-label="Hapus alat"
+              className="icon-btn danger"
             >
               <Trash2 className="w-4 h-4" />
             </button>
           )}
-          <span
-            className={`inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 rounded-full ${statusMeta.badge}`}
-          >
-            <span className={`w-2 h-2 rounded-full ${statusMeta.dot}`} />
+          <span className="tag" data-tone={statusMeta.tone}>
+            <i />
             {statusMeta.label}
           </span>
         </div>
       </div>
 
       {/* Equipment Summary Card */}
-      <div className="card-modern rounded-3xl p-5 space-y-4">
+      <div className={`card-flat p-5 space-y-4 ${status === 'DI_SEKRE' ? 'tone-green' : 'tone-amber'}`}>
         <div className="flex items-center gap-3.5">
-          <div
-            className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
-              status === 'DI_SEKRE'
-                ? 'bg-emerald-500/12 text-emerald-600'
-                : 'bg-amber-500/14 text-amber-600'
-            }`}
-          >
+          <span className="tile tile-lg">
             <EquipmentCategoryIcon cat={equipment.category} className="w-6 h-6" />
-          </div>
+          </span>
           <div className="min-w-0">
-            <span className="text-[11px] font-bold text-zinc-400">
+            <span className="section-label">
               {EQUIPMENT_CATEGORY_LABEL[equipment.category]}
             </span>
-            <h2 className="text-lg font-extrabold text-zinc-950 leading-tight">
+            <h2 className="text-[22px] font-semibold tracking-[-0.025em] text-[var(--ink)] leading-tight mt-0.5">
               {equipment.name}
             </h2>
           </div>
         </div>
 
-        <div className="space-y-2 pt-3 border-t border-zinc-100 text-xs text-zinc-600">
+        <div className="space-y-2 pt-3 border-t border-[var(--line)] text-[13px] text-[var(--ink-2)]">
           <div className="flex items-center gap-2">
-            <UserIcon className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+            <UserIcon className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />
             <span>
-              Pemilik: <strong className="text-zinc-900">{equipment.ownerName}</strong>
+              Pemilik: <strong className="font-semibold text-[var(--ink)]">{equipment.ownerName}</strong>
             </span>
           </div>
           {equipment.ownerContact && (
             <div className="flex items-center gap-2">
-              <Phone className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+              <Phone className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />
               <span>{equipment.ownerContact}</span>
             </div>
           )}
           {equipment.accessoriesList && (
             <div className="flex items-start gap-2">
-              <Package className="w-3.5 h-3.5 text-zinc-400 shrink-0 mt-0.5" />
+              <Package className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0 mt-0.5" />
               <span>{equipment.accessoriesList}</span>
             </div>
           )}
@@ -155,55 +142,60 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
 
       {/* Active Loan Info */}
       {activeLoan && (
-        <div className="card-modern rounded-3xl p-4 space-y-3 border-amber-200/80">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-extrabold text-zinc-900">Info Peminjaman Aktif</span>
+        <div className="card-flat p-4 space-y-3 tone-amber">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[13px] font-semibold text-[var(--ink)]">Info Peminjaman Aktif</span>
             {overdue && (
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">
+              <span className="tag" data-tone="crit">
+                <i />
                 Terlambat
               </span>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-2.5 text-xs">
-            <div className="p-3 rounded-2xl bg-zinc-50">
-              <p className="text-[10px] font-bold text-zinc-400 uppercase">Peminjam</p>
-              <p className="font-bold text-zinc-900 mt-0.5">{activeLoan.borrowerName}</p>
+          <div className="grid grid-cols-2 gap-2 text-[12px]">
+            <div className="info-box">
+              <p className="info-label">Peminjam</p>
+              <p className="font-semibold text-[var(--ink)] mt-0.5">{activeLoan.borrowerName}</p>
             </div>
-            <div className="p-3 rounded-2xl bg-zinc-50">
-              <p className="text-[10px] font-bold text-zinc-400 uppercase">Diambil</p>
-              <p className="font-bold text-zinc-900 mt-0.5">
+            <div className="info-box">
+              <p className="info-label">Diambil</p>
+              <p className="font-semibold text-[var(--ink)] mt-0.5">
                 {formatDateTimeId(activeLoan.pickedUpAt)}
               </p>
             </div>
-            <div className="col-span-2 p-3 rounded-2xl bg-zinc-50 flex items-center justify-between">
+            <div className="info-box col-span-2 flex items-center justify-between gap-2">
               <div>
-                <p className="text-[10px] font-bold text-zinc-400 uppercase">Rencana Kembali</p>
-                <p className={`font-bold mt-0.5 ${overdue ? 'text-rose-600' : 'text-zinc-900'}`}>
+                <p className="info-label">Rencana Kembali</p>
+                <p
+                  className={`font-semibold mt-0.5 ${
+                    overdue ? 'text-[var(--crit-ink)]' : 'text-[var(--ink)]'
+                  }`}
+                >
                   {formatDateTimeId(activeLoan.dueReturnAt)}
                 </p>
               </div>
-              <Calendar className="w-4 h-4 text-zinc-400" />
+              <Calendar className="w-4 h-4 text-[var(--ink-3)] shrink-0" />
             </div>
           </div>
 
           <button
             type="button"
             onClick={() => setZoomPhoto(activeLoan.pickupPhotoUrl)}
-            className="w-full relative rounded-2xl overflow-hidden border border-zinc-200 h-40 bg-zinc-950 cursor-pointer group"
+            className="w-full relative rounded-[14px] overflow-hidden border border-[var(--line)] h-40 bg-[var(--hero-hill)] cursor-pointer group"
           >
             <img
               src={activeLoan.pickupPhotoUrl}
               alt="Foto Pengambilan"
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
-            <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded-lg bg-zinc-950/80 text-white text-[11px] font-bold">
+            <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-white text-[11px] font-semibold">
               Foto Pengambilan · Ketuk perbesar
             </span>
           </button>
 
           {activeLoan.pickupConditionNote && (
-            <p className="text-xs text-zinc-500 bg-zinc-50 px-3 py-2 rounded-xl">
+            <p className="text-[12px] text-[var(--ink-2)] info-box">
               {activeLoan.pickupConditionNote}
             </p>
           )}
@@ -214,15 +206,15 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
       {status === 'DI_SEKRE' ? (
         <button
           onClick={() => setShowBorrowModal(true)}
-          className="w-full py-3.5 px-5 rounded-2xl bg-zinc-950 hover:bg-zinc-800 text-white font-bold text-sm shadow-md shadow-zinc-900/10 inline-flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer"
+          className="btn btn-primary btn-lg btn-block"
         >
-          <Camera className="w-4 h-4 text-emerald-400" />
+          <Camera className="w-4 h-4" />
           Pinjam Alat Ini
         </button>
       ) : (
         <button
           onClick={() => setShowReturnModal(true)}
-          className="w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-md shadow-emerald-600/20 inline-flex items-center justify-center gap-2 transition-all active:scale-[0.99] cursor-pointer"
+          className="btn btn-primary btn-lg btn-block"
         >
           <RotateCcw className="w-4 h-4" />
           Kembalikan Alat (Wajib Foto)
@@ -233,36 +225,42 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
       <div className="space-y-2">
         <button
           onClick={() => onOpenBooking(equipment.id)}
-          className="w-full card-modern rounded-2xl p-3.5 flex items-center justify-between text-left group cursor-pointer"
+          className="card-modern w-full p-3.5 flex items-center justify-between gap-2 text-left group cursor-pointer tone-blue"
         >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-500/12 text-indigo-600 flex items-center justify-center">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="tile tile-sm">
               <CalendarRange className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-zinc-900">Jadwal & Booking Alat Ini</p>
-              <p className="text-[11px] text-zinc-400">
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold text-[var(--ink)]">
+                Jadwal &amp; Booking Alat Ini
+              </span>
+              <span className="block text-[11px] text-[var(--ink-3)] mt-0.5">
                 {store.bookings.filter((b) => b.equipmentId === equipment.id).length} jadwal booking
-              </p>
-            </div>
+              </span>
+            </span>
           </div>
-          <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-zinc-600" />
+          <ChevronRight className="w-4 h-4 text-[var(--ink-3)] shrink-0 transition-transform group-hover:translate-x-0.5" />
         </button>
 
         <button
           onClick={() => onOpenEquipmentHistory(equipment.id)}
-          className="w-full card-modern rounded-2xl p-3.5 flex items-center justify-between text-left group cursor-pointer"
+          className="card-modern w-full p-3.5 flex items-center justify-between gap-2 text-left group cursor-pointer tone-neutral"
         >
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-zinc-100 text-zinc-700 flex items-center justify-center">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="tile tile-sm">
               <History className="w-4 h-4" />
-            </div>
-            <div>
-              <p className="text-sm font-bold text-zinc-900">Riwayat Alat Ini</p>
-              <p className="text-[11px] text-zinc-400">{historyCount} catatan peminjaman</p>
-            </div>
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[13px] font-semibold text-[var(--ink)]">
+                Riwayat Alat Ini
+              </span>
+              <span className="block text-[11px] text-[var(--ink-3)] mt-0.5">
+                {historyCount} catatan peminjaman
+              </span>
+            </span>
           </div>
-          <ChevronRight className="w-4 h-4 text-zinc-300 group-hover:text-zinc-600" />
+          <ChevronRight className="w-4 h-4 text-[var(--ink-3)] shrink-0 transition-transform group-hover:translate-x-0.5" />
         </button>
       </div>
 
@@ -286,12 +284,12 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
       {zoomPhoto && (
         <div
           onClick={() => setZoomPhoto(null)}
-          className="fixed inset-0 z-50 bg-zinc-950/85 backdrop-blur-xs flex items-center justify-center p-4 cursor-pointer"
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
         >
           <img
             src={zoomPhoto}
             alt="Zoom Foto"
-            className="max-w-full max-h-[85vh] rounded-2xl object-contain"
+            className="max-w-full max-h-[85vh] rounded-[20px] object-contain"
           />
         </div>
       )}
@@ -342,21 +340,21 @@ const BorrowFormModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-zinc-950/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-zinc-100 flex items-center justify-between">
-          <div>
-            <h3 className="font-extrabold text-zinc-950 text-sm">Pinjam Alat</h3>
-            <p className="text-[11px] text-zinc-500">{equipment.name}</p>
+    <div className="modal-overlay">
+      <div className="modal-sheet">
+        <div className="modal-head">
+          <div className="min-w-0">
+            <h3 className="text-[15px] font-semibold text-[var(--ink)]">Pinjam Alat</h3>
+            <p className="text-[12px] text-[var(--ink-3)] truncate">{equipment.name}</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-xl text-zinc-400 hover:bg-zinc-100 cursor-pointer">
+          <button onClick={onClose} aria-label="Tutup" className="modal-x">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-3.5">
+        <form onSubmit={handleSubmit} className="modal-body">
           <div>
-            <label className="block text-xs font-bold text-zinc-700 mb-1">Nama Peminjam *</label>
+            <label className="field-label">Nama Peminjam *</label>
             <input
               type="text"
               required
@@ -364,45 +362,41 @@ const BorrowFormModal: React.FC<{
               placeholder="Nama lengkap / PIC"
               value={borrowerName}
               onChange={(e) => setBorrowerName(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm"
+              className="input"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-zinc-700 mb-1">Kapan Diambil *</label>
+              <label className="field-label">Kapan Diambil *</label>
               <input
                 type="datetime-local"
                 required
                 value={pickedUpAt}
                 onChange={(e) => setPickedUpAt(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs"
+                className="input"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-zinc-700 mb-1">
-                Kapan Dikembalikan *
-              </label>
+              <label className="field-label">Kapan Dikembalikan *</label>
               <input
                 type="datetime-local"
                 required
                 value={dueReturnAt}
                 onChange={(e) => setDueReturnAt(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs"
+                className="input"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-zinc-700 mb-1">
-              Catatan Kondisi (Opsional)
-            </label>
+            <label className="field-label">Catatan Kondisi (Opsional)</label>
             <input
               type="text"
               placeholder="Mulus, baterai penuh..."
               value={pickupConditionNote}
               onChange={(e) => setPickupConditionNote(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 px-3.5 py-2 text-sm"
+              className="input"
             />
           </div>
 
@@ -414,9 +408,9 @@ const BorrowFormModal: React.FC<{
           />
 
           {submitError && (
-            <p className="text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl">
+            <div className="alert-banner" data-tone="crit">
               {submitError}
-            </p>
+            </div>
           )}
 
           <div className="pt-1 flex justify-end gap-2">
@@ -424,15 +418,11 @@ const BorrowFormModal: React.FC<{
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-zinc-500 text-xs font-bold cursor-pointer"
+              className="btn btn-ghost"
             >
               Batal
             </button>
-            <button
-              type="submit"
-              disabled={!canSubmit}
-              className="px-5 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
-            >
+            <button type="submit" disabled={!canSubmit} className="btn btn-primary">
               {submitting ? 'Mengunggah foto...' : 'Konfirmasi Pinjam'}
             </button>
           </div>
@@ -477,27 +467,28 @@ const ReturnFormModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-zinc-950/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-zinc-100 flex items-center justify-between">
-          <div>
-            <h3 className="font-extrabold text-zinc-950 text-sm">Kembalikan Alat</h3>
-            <p className="text-[11px] text-zinc-500">{equipment.name}</p>
+    <div className="modal-overlay">
+      <div className="modal-sheet">
+        <div className="modal-head">
+          <div className="min-w-0">
+            <h3 className="text-[15px] font-semibold text-[var(--ink)]">Kembalikan Alat</h3>
+            <p className="text-[12px] text-[var(--ink-3)] truncate">{equipment.name}</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-xl text-zinc-400 hover:bg-zinc-100 cursor-pointer">
+          <button onClick={onClose} aria-label="Tutup" className="modal-x">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-3.5">
+        <form onSubmit={handleSubmit} className="modal-body">
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => setHasIssue(false)}
-              className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+              aria-pressed={!hasIssue}
+              className={`p-3 rounded-[14px] border text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                 !hasIssue
-                  ? 'bg-emerald-50 border-emerald-500 text-emerald-700'
-                  : 'bg-white border-zinc-200 text-zinc-500'
+                  ? 'bg-[var(--good-bg)] border-[var(--accent)] text-[var(--accent-text)]'
+                  : 'bg-[var(--ctl)] border-[var(--border)] text-[var(--ink-2)]'
               }`}
             >
               <CheckCircle2 className="w-4 h-4" />
@@ -506,10 +497,11 @@ const ReturnFormModal: React.FC<{
             <button
               type="button"
               onClick={() => setHasIssue(true)}
-              className={`p-2.5 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+              aria-pressed={hasIssue}
+              className={`p-3 rounded-[14px] border text-[13px] font-semibold flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
                 hasIssue
-                  ? 'bg-rose-50 border-rose-500 text-rose-700'
-                  : 'bg-white border-zinc-200 text-zinc-500'
+                  ? 'bg-[var(--crit-bg)] border-[var(--crit)] text-[var(--crit-ink)]'
+                  : 'bg-[var(--ctl)] border-[var(--border)] text-[var(--ink-2)]'
               }`}
             >
               <ShieldAlert className="w-4 h-4" />
@@ -518,15 +510,13 @@ const ReturnFormModal: React.FC<{
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-zinc-700 mb-1">
-              Catatan Pengembalian (Opsional)
-            </label>
+            <label className="field-label">Catatan Pengembalian (Opsional)</label>
             <input
               type="text"
               placeholder="Sudah taruh di sekre / diserahkan ke pemilik..."
               value={returnConditionNote}
               onChange={(e) => setReturnConditionNote(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 px-3.5 py-2 text-sm"
+              className="input"
             />
           </div>
 
@@ -538,9 +528,9 @@ const ReturnFormModal: React.FC<{
           />
 
           {submitError && (
-            <p className="text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl">
+            <div className="alert-banner" data-tone="crit">
               {submitError}
-            </p>
+            </div>
           )}
 
           <div className="pt-1 flex justify-end gap-2">
@@ -548,16 +538,14 @@ const ReturnFormModal: React.FC<{
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-zinc-500 text-xs font-bold cursor-pointer"
+              className="btn btn-ghost"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={!canSubmit}
-              className={`px-5 py-2 rounded-xl text-white text-xs font-bold disabled:bg-zinc-200 disabled:text-zinc-400 disabled:cursor-not-allowed cursor-pointer ${
-                hasIssue ? 'bg-rose-600' : 'bg-emerald-600'
-              }`}
+              className={`btn btn-block sm:btn-block ${hasIssue ? 'btn-danger' : 'btn-primary'}`}
             >
               {submitting ? 'Mengunggah foto...' : 'Selesai & Taruh di Sekre'}
             </button>

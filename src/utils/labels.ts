@@ -10,41 +10,33 @@ export const SUBDIVISIONS: Subdivision[] = ['DESIGN', 'DEKOR', 'EDITING', 'DOKUM
 
 export const SUBDIVISION_META: Record<
   Subdivision,
-  { label: string; iconBg: string; badge: string; softGradient: string }
+  { label: string; tone: string }
 > = {
   DESIGN: {
     label: 'Design',
-    iconBg: 'bg-fuchsia-500/12 text-fuchsia-600',
-    badge: 'bg-fuchsia-500/10 text-fuchsia-700',
-    softGradient: 'from-fuchsia-500/10 via-white to-white',
+    tone: 'tone-violet',
   },
   DEKOR: {
     label: 'Dekor',
-    iconBg: 'bg-amber-500/14 text-amber-600',
-    badge: 'bg-amber-500/12 text-amber-800',
-    softGradient: 'from-amber-500/10 via-white to-white',
+    tone: 'tone-amber',
   },
   EDITING: {
     label: 'Editing',
-    iconBg: 'bg-cyan-500/12 text-cyan-600',
-    badge: 'bg-cyan-500/10 text-cyan-700',
-    softGradient: 'from-cyan-500/10 via-white to-white',
+    tone: 'tone-teal',
   },
   DOKUM: {
     label: 'Dokum',
-    iconBg: 'bg-emerald-500/12 text-emerald-600',
-    badge: 'bg-emerald-500/10 text-emerald-700',
-    softGradient: 'from-emerald-500/10 via-white to-white',
+    tone: 'tone-green',
   },
 };
 
-export const LINK_KIND_META: Record<LinkKind, { label: string; iconBg: string }> = {
-  DOCS: { label: 'Docs', iconBg: 'bg-blue-500/12 text-blue-600' },
-  SHEETS: { label: 'Sheets', iconBg: 'bg-emerald-500/12 text-emerald-600' },
-  DRIVE: { label: 'Drive', iconBg: 'bg-amber-500/15 text-amber-700' },
-  FIGMA: { label: 'Figma', iconBg: 'bg-violet-500/12 text-violet-600' },
-  CANVA: { label: 'Canva', iconBg: 'bg-cyan-500/12 text-cyan-600' },
-  OTHER: { label: 'Link', iconBg: 'bg-zinc-100 text-zinc-600' },
+export const LINK_KIND_META: Record<LinkKind, { label: string; tone: string }> = {
+  DOCS: { label: 'Docs', tone: 'tone-blue' },
+  SHEETS: { label: 'Sheets', tone: 'tone-green' },
+  DRIVE: { label: 'Drive', tone: 'tone-amber' },
+  FIGMA: { label: 'Figma', tone: 'tone-violet' },
+  CANVA: { label: 'Canva', tone: 'tone-teal' },
+  OTHER: { label: 'Link', tone: 'tone-neutral' },
 };
 
 export const EQUIPMENT_CATEGORY_LABEL: Record<EquipmentCategory, string> = {
@@ -59,35 +51,30 @@ export const EQUIPMENT_CATEGORY_LABEL: Record<EquipmentCategory, string> = {
 
 export const EQUIPMENT_STATUS_META: Record<
   EquipmentStatus,
-  { label: string; badge: string; dot: string }
+  { label: string; tone: 'good' | 'warn' }
 > = {
   DI_SEKRE: {
     label: 'Di Sekre',
-    badge: 'bg-emerald-500/12 text-emerald-700 ring-1 ring-inset ring-emerald-500/20',
-    dot: 'bg-emerald-500',
+    tone: 'good',
   },
   DIPINJAM: {
     label: 'Dipinjam',
-    badge: 'bg-amber-500/14 text-amber-800 ring-1 ring-inset ring-amber-500/25',
-    dot: 'bg-amber-500',
+    tone: 'warn',
   },
 };
 
-export const LOAN_STATUS_META: Record<LoanStatus, { label: string; badge: string; dot: string }> = {
+export const LOAN_STATUS_META: Record<LoanStatus, { label: string; tone: 'good' | 'warn' | 'crit' }> = {
   BORROWED: {
     label: 'Dipinjam',
-    badge: 'bg-amber-500/14 text-amber-800 ring-1 ring-inset ring-amber-500/25',
-    dot: 'bg-amber-500',
+    tone: 'warn',
   },
   RETURNED: {
     label: 'Selesai',
-    badge: 'bg-emerald-500/12 text-emerald-700 ring-1 ring-inset ring-emerald-500/20',
-    dot: 'bg-emerald-500',
+    tone: 'good',
   },
   ISSUE_REPORTED: {
     label: 'Bermasalah',
-    badge: 'bg-rose-500/10 text-rose-700 ring-1 ring-inset ring-rose-500/20',
-    dot: 'bg-rose-500',
+    tone: 'crit',
   },
 };
 

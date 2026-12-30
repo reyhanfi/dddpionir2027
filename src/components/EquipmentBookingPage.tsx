@@ -92,12 +92,7 @@ interface TimelineBar {
   loan?: EquipmentLoan;
 }
 
-const BOOKING_BAR_COLORS = [
-  'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-600/20',
-  'bg-violet-600 hover:bg-violet-700 text-white shadow-violet-600/20',
-  'bg-sky-600 hover:bg-sky-700 text-white shadow-sky-600/20',
-  'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20',
-];
+const BAR_TONES = ['tl-bar-0', 'tl-bar-1', 'tl-bar-2', 'tl-bar-3'];
 
 export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
   store,
@@ -231,13 +226,10 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
   const isCurrentTodayWindow = windowStart.getTime() === today.getTime();
 
   return (
-    <div className="space-y-4">
+    <div key="equipment-booking" className="space-y-4">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2">
-        <button
-          onClick={onBack}
-          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-zinc-100 border border-zinc-200/80 text-xs font-bold text-zinc-700 cursor-pointer"
-        >
+        <button onClick={onBack} className="btn btn-secondary">
           <ArrowLeft className="w-3.5 h-3.5" />
           Kembali
         </button>
@@ -251,7 +243,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
             })
           }
           disabled={store.equipment.length === 0}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-300 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs cursor-pointer"
+          className="btn btn-primary"
         >
           <Plus className="w-3.5 h-3.5" />
           Booking Alat
@@ -260,19 +252,21 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
 
       {/* Header + Filter Dropdown */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-2xl bg-indigo-500/12 text-indigo-600 flex items-center justify-center shrink-0">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="tile tile-lg tone-green">
             <CalendarRange className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-lg font-extrabold text-zinc-950 leading-tight">Booking Alat</h2>
-            <div className="flex items-center gap-3 text-[11px] font-semibold text-zinc-400 mt-0.5">
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-indigo-600" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-tight">
+              Booking Alat
+            </h2>
+            <div className="flex items-center gap-3 text-[11px] font-semibold text-[var(--ink-3)] mt-1">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full tl-bar-0" />
                 Booking
               </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-2 rounded-full bg-amber-500" />
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-2 h-2 rounded-full tl-loan" />
                 Dipinjam
               </span>
             </div>
@@ -280,12 +274,12 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
         </div>
 
         {store.equipment.length > 0 && (
-          <div className="relative">
+          <div className="relative max-w-[200px] w-full sm:w-auto">
             <select
               value={equipmentFilter}
               onChange={(e) => setEquipmentFilter(e.target.value)}
               aria-label="Filter alat"
-              className="appearance-none rounded-2xl bg-white border border-zinc-200/90 pl-3.5 pr-8 py-2 text-xs font-bold text-zinc-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer max-w-[200px] truncate"
+              className="select truncate"
             >
               <option value="ALL">Semua Alat ({store.equipment.length})</option>
               {store.equipment.map((eq) => (
@@ -294,42 +288,38 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
                 </option>
               ))}
             </select>
-            <ChevronDown className="w-3.5 h-3.5 text-zinc-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
+            <ChevronDown className="w-3.5 h-3.5 text-[var(--ink-3)] pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" />
           </div>
         )}
       </div>
 
       {/* Week Range Navigator */}
-      <div className="card-modern rounded-2xl p-2.5 flex items-center justify-between gap-2">
+      <div className="card-flat p-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <button
             onClick={() => setWindowStart((d) => addDays(d, -7))}
             aria-label="Minggu sebelumnya"
-            className="p-2 rounded-xl hover:bg-zinc-100 text-zinc-600 cursor-pointer"
+            className="icon-btn sm ghost"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
             onClick={() => setWindowStart((d) => addDays(d, 7))}
             aria-label="Minggu berikutnya"
-            className="p-2 rounded-xl hover:bg-zinc-100 text-zinc-600 cursor-pointer"
+            className="icon-btn sm ghost"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         </div>
 
-        <p className="text-xs sm:text-sm font-extrabold text-zinc-900">
+        <p className="text-[13px] font-semibold text-[var(--ink)] tabular-nums">
           {formatRangeLabel(days[0], days[days.length - 1])}
         </p>
 
         <button
           onClick={() => setWindowStart(today)}
           disabled={isCurrentTodayWindow}
-          className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-            isCurrentTodayWindow
-              ? 'bg-zinc-100 text-zinc-400 cursor-default'
-              : 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100'
-          }`}
+          className={`btn btn-sm ${isCurrentTodayWindow ? 'btn-ghost' : 'btn-soft'}`}
         >
           Hari Ini
         </button>
@@ -337,25 +327,25 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
 
       {/* Empty Equipment Guard */}
       {store.equipment.length === 0 ? (
-        <div className="card-modern rounded-3xl p-8 text-center space-y-2">
-          <CalendarRange className="w-8 h-8 text-zinc-300 mx-auto" />
-          <p className="text-sm font-bold text-zinc-700">Belum ada alat terdaftar</p>
-          <p className="text-xs text-zinc-400">
+        <div className="card-flat px-5 py-9 text-center space-y-2">
+          <span className="tile tile-lg tone-neutral mx-auto">
+            <CalendarRange className="w-5 h-5" />
+          </span>
+          <p className="text-[14px] font-semibold text-[var(--ink)]">Belum ada alat terdaftar</p>
+          <p className="text-[12px] text-[var(--ink-3)]">
             Tambahkan alat dulu di List Alat agar bisa dibooking di kalender.
           </p>
         </div>
       ) : (
         <>
           {/* CALENDAR TIMELINE GRID */}
-          <div className="card-modern rounded-3xl overflow-hidden">
+          <div className="card-flat overflow-hidden">
             <div className="overflow-x-auto">
               <div className="min-w-[640px]">
                 {/* Timeline Header Row */}
-                <div className="flex border-b border-zinc-100 bg-zinc-50/70">
-                  <div className="w-36 sm:w-44 shrink-0 sticky left-0 z-20 bg-zinc-50/95 backdrop-blur-xs border-r border-zinc-200/70 px-3.5 py-3 flex items-center">
-                    <span className="text-[11px] font-extrabold uppercase tracking-wider text-zinc-400">
-                      Alat
-                    </span>
+                <div className="flex border-b border-[var(--line)] bg-[var(--surface-2)]">
+                  <div className="w-36 sm:w-44 shrink-0 sticky left-0 z-20 bg-[var(--surface-2)] border-r border-[var(--line)] px-3.5 py-3 flex items-center">
+                    <span className="section-label">Alat</span>
                   </div>
                   <div className="flex-1 grid grid-cols-7">
                     {days.map((day) => {
@@ -364,21 +354,21 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
                       return (
                         <div
                           key={day.toISOString()}
-                          className={`py-2.5 text-center border-r last:border-r-0 border-zinc-100 ${
-                            isToday ? 'bg-indigo-50/70' : isWeekend ? 'bg-zinc-50/50' : ''
+                          className={`py-2.5 text-center border-r last:border-r-0 border-[var(--line)] ${
+                            isToday ? 'tl-today-head' : isWeekend ? 'bg-[var(--surface-3)]/60' : ''
                           }`}
                         >
                           <p
-                            className={`text-[10px] font-bold uppercase ${
-                              isToday ? 'text-indigo-600' : 'text-zinc-400'
+                            className={`text-[10px] font-semibold uppercase tracking-wider ${
+                              isToday ? 'text-[var(--accent-text)]' : 'text-[var(--ink-3)]'
                             }`}
                           >
                             {formatDayShort(day)}
                           </p>
                           <div className="mt-1 flex justify-center">
                             <span
-                              className={`w-7 h-7 rounded-full text-xs font-extrabold flex items-center justify-center ${
-                                isToday ? 'bg-zinc-950 text-white shadow-xs' : 'text-zinc-800'
+                              className={`w-7 h-7 rounded-full text-[12px] font-semibold flex items-center justify-center ${
+                                isToday ? 'tl-today-pill' : 'text-[var(--ink)]'
                               }`}
                             >
                               {day.getDate()}
@@ -391,22 +381,26 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
                 </div>
 
                 {/* Equipment Timeline Rows */}
-                <div className="divide-y divide-zinc-100">
+                <div className="divide-y divide-[var(--line)]">
                   {visibleEquipment.map((eq, eqIdx) => {
                     const rowInfo = barsByEquipment.get(eq.id) ?? { bars: [], laneCount: 1 };
                     const rowHeightPx = Math.max(58, rowInfo.laneCount * 36 + 18);
-                    const barColor = BOOKING_BAR_COLORS[eqIdx % BOOKING_BAR_COLORS.length];
+                    const barTone = BAR_TONES[eqIdx % BAR_TONES.length];
 
                     return (
                       <div key={eq.id} className="flex">
                         {/* Sticky Left Equipment Name */}
-                        <div className="w-36 sm:w-44 shrink-0 sticky left-0 z-10 bg-white/95 backdrop-blur-xs border-r border-zinc-200/70 px-3 py-2.5 flex items-center gap-2.5">
-                          <div className="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-600 flex items-center justify-center shrink-0">
+                        <div className="w-36 sm:w-44 shrink-0 sticky left-0 z-10 bg-[var(--card)] border-r border-[var(--line)] px-3 py-2.5 flex items-center gap-2.5">
+                          <span className="tile tile-sm tone-neutral">
                             <EquipmentCategoryIcon cat={eq.category} className="w-3.5 h-3.5" />
-                          </div>
+                          </span>
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-zinc-900 truncate">{eq.name}</p>
-                            <p className="text-[10px] text-zinc-400 truncate">{eq.ownerName}</p>
+                            <p className="text-[12px] font-semibold text-[var(--ink)] truncate">
+                              {eq.name}
+                            </p>
+                            <p className="text-[10px] text-[var(--ink-3)] truncate mt-0.5">
+                              {eq.ownerName}
+                            </p>
                           </div>
                         </div>
 
@@ -426,8 +420,9 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
                                   setBookingModalSeed({ equipmentId: eq.id, date: day })
                                 }
                                 title={`Booking ${eq.name} pada ${day.toLocaleDateString('id-ID')}`}
-                                className={`h-full border-r last:border-r-0 border-zinc-100 transition-colors hover:bg-indigo-50/50 cursor-pointer ${
-                                  isToday ? 'bg-indigo-50/35' : ''
+                                aria-label={`Booking ${eq.name} pada ${day.toLocaleDateString('id-ID')}`}
+                                className={`h-full border-r last:border-r-0 border-[var(--line)] transition-colors hover:bg-[var(--accent-bg)] cursor-pointer ${
+                                  isToday ? 'tl-today-cell' : ''
                                 }`}
                               />
                             );
@@ -447,13 +442,13 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
                                 width: `calc(${bar.widthPct}% - 6px)`,
                                 top: `${9 + bar.lane * 36}px`,
                               }}
-                              className={`absolute h-[30px] rounded-xl px-2.5 flex items-center gap-1.5 text-left shadow-sm transition-all overflow-hidden z-[5] ${
+                              className={`absolute h-[30px] rounded-[10px] px-2.5 flex items-center gap-1.5 text-left shadow-sm transition-all overflow-hidden z-[5] ${
                                 bar.type === 'LOAN'
-                                  ? 'bg-amber-500 text-white cursor-default'
-                                  : `${barColor} cursor-pointer active:scale-[0.99]`
+                                  ? 'tl-loan cursor-default'
+                                  : `${barTone} cursor-pointer active:scale-[0.99]`
                               }`}
                             >
-                              <span className="text-[11px] font-extrabold truncate">
+                              <span className="text-[11px] font-semibold truncate">
                                 {bar.label}
                               </span>
                               <span className="text-[10px] opacity-85 truncate hidden sm:inline">
@@ -469,50 +464,48 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
               </div>
             </div>
 
-            <div className="px-4 py-2.5 bg-zinc-50/80 border-t border-zinc-100 text-[11px] text-zinc-400 font-medium flex items-center justify-between">
-              <span>Ketuk kotak tanggal untuk booking cepat · geser ke samping di HP</span>
+            <div className="px-4 py-2.5 bg-[var(--surface-2)] border-t border-[var(--line)] text-[11px] text-[var(--ink-3)] font-medium">
+              Ketuk kotak tanggal untuk booking cepat · geser ke samping di HP
             </div>
           </div>
 
           {/* COMPACT SCHEDULE LIST FOR THIS WEEK */}
           <div className="space-y-2.5">
-            <div className="flex items-center justify-between px-1">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-zinc-400">
-                Jadwal Minggu Ini ({windowBookings.length})
-              </h3>
-            </div>
+            <h3 className="section-label px-1">
+              Jadwal Minggu Ini ({windowBookings.length})
+            </h3>
 
             {windowBookings.length === 0 ? (
-              <div className="card-modern rounded-2xl p-6 text-center">
-                <p className="text-xs font-bold text-zinc-400">
+              <div className="card-flat px-5 py-7 text-center">
+                <p className="text-[12px] font-semibold text-[var(--ink-3)]">
                   Belum ada booking di rentang tanggal ini
                 </p>
               </div>
             ) : (
-              <div className="space-y-2">
+              <div className="grid gap-2 lg:grid-cols-2 stagger">
                 {windowBookings.map((bk) => {
                   const eq = store.equipment.find((e) => e.id === bk.equipmentId);
                   return (
                     <button
                       key={bk.id}
                       onClick={() => setSelectedBooking(bk)}
-                      className="w-full card-modern rounded-2xl p-3.5 flex items-center justify-between gap-3 text-left group transition-all active:scale-[0.99] cursor-pointer"
+                      className="card-modern w-full p-3.5 flex items-center justify-between gap-3 text-left group active:scale-[0.99] tone-green"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 rounded-xl bg-indigo-500/12 text-indigo-600 flex items-center justify-center shrink-0">
+                        <span className="tile">
                           {eq ? (
                             <EquipmentCategoryIcon cat={eq.category} className="w-4 h-4" />
                           ) : (
                             <Calendar className="w-4 h-4" />
                           )}
-                        </div>
+                        </span>
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-zinc-950 truncate group-hover:text-indigo-600">
+                          <p className="text-[14px] font-semibold text-[var(--ink)] truncate">
                             {eq?.name ?? 'Alat'}
                           </p>
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-zinc-500 mt-0.5">
-                            <span className="inline-flex items-center gap-1 font-semibold text-zinc-700">
-                              <UserIcon className="w-3 h-3 text-zinc-400" />
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[var(--ink-3)] mt-0.5">
+                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink-2)]">
+                              <UserIcon className="w-3 h-3 text-[var(--ink-3)]" />
                               {bk.bookerName}
                             </span>
                             <span className="truncate">{bk.purpose}</span>
@@ -521,11 +514,11 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
                       </div>
 
                       <div className="text-right shrink-0">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">
+                        <span className="tag" data-tone="info">
                           <Clock className="w-3 h-3" />
                           {formatDateTimeId(bk.startAt)}
                         </span>
-                        <p className="text-[10px] text-zinc-400 font-semibold mt-0.5">
+                        <p className="text-[10px] text-[var(--ink-3)] font-semibold mt-1">
                           s/d {formatDateTimeId(bk.endAt)}
                         </p>
                       </div>
@@ -645,29 +638,28 @@ const CreateBookingModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-zinc-950/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-      <div className="bg-white w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
-        <div className="px-5 py-4 border-b border-zinc-100 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <CalendarRange className="w-4 h-4 text-indigo-600" />
-            <h3 className="font-extrabold text-zinc-950 text-sm">Booking Alat</h3>
+    <div className="modal-overlay">
+      <div className="modal-sheet">
+        <div className="modal-head">
+          <div className="flex items-center gap-2.5">
+            <span className="tile tile-sm tone-green">
+              <CalendarRange className="w-4 h-4" />
+            </span>
+            <h3 className="text-[15px] font-semibold text-[var(--ink)]">Booking Alat</h3>
           </div>
-          <button
-            onClick={onClose}
-            className="p-1.5 rounded-xl text-zinc-400 hover:bg-zinc-100 cursor-pointer"
-          >
+          <button onClick={onClose} aria-label="Tutup" className="modal-x">
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-3.5">
+        <form onSubmit={handleSubmit} className="modal-body">
           <div>
-            <label className="block text-xs font-bold text-zinc-700 mb-1">Pilih Alat *</label>
+            <label className="field-label">Pilih Alat *</label>
             <select
               required
               value={equipmentId}
               onChange={(e) => setEquipmentId(e.target.value)}
-              className="w-full rounded-xl border border-zinc-200 px-3.5 py-2.5 text-sm"
+              className="select"
             >
               {store.equipment.map((eq) => (
                 <option key={eq.id} value={eq.id}>
@@ -679,7 +671,7 @@ const CreateBookingModal: React.FC<{
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-zinc-700 mb-1">Nama Pemesan *</label>
+              <label className="field-label">Nama Pemesan *</label>
               <input
                 type="text"
                 required
@@ -687,63 +679,63 @@ const CreateBookingModal: React.FC<{
                 placeholder="Nama / PIC"
                 value={bookerName}
                 onChange={(e) => setBookerName(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 px-3.5 py-2 text-sm"
+                className="input"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-zinc-700 mb-1">Keperluan *</label>
+              <label className="field-label">Keperluan *</label>
               <input
                 type="text"
                 required
                 placeholder="Liputan TM / Foto"
                 value={purpose}
                 onChange={(e) => setPurpose(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 px-3.5 py-2 text-sm"
+                className="input"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-bold text-zinc-700 mb-1">Mulai *</label>
+              <label className="field-label">Mulai *</label>
               <input
                 type="datetime-local"
                 required
                 value={startAt}
                 onChange={(e) => setStartAt(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs"
+                className="input"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-zinc-700 mb-1">Selesai *</label>
+              <label className="field-label">Selesai *</label>
               <input
                 type="datetime-local"
                 required
                 value={endAt}
                 onChange={(e) => setEndAt(e.target.value)}
-                className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-xs"
+                className="input"
               />
             </div>
           </div>
 
           {invalidRange && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+            <div className="alert-banner flex items-center gap-2" data-tone="crit">
               <AlertTriangle className="w-4 h-4 shrink-0" />
               Waktu selesai harus lebih akhir dari waktu mulai.
             </div>
           )}
 
           {conflictInfo && (
-            <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
-              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+            <div className="alert-banner flex items-start gap-2" data-tone="warn">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{conflictInfo}</span>
             </div>
           )}
 
           {submitError && (
-            <p className="text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl">
+            <div className="alert-banner" data-tone="crit">
               {submitError}
-            </p>
+            </div>
           )}
 
           <div className="pt-1 flex justify-end gap-2">
@@ -751,15 +743,11 @@ const CreateBookingModal: React.FC<{
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="px-4 py-2 rounded-xl text-zinc-500 text-xs font-bold cursor-pointer"
+              className="btn btn-ghost"
             >
               Batal
             </button>
-            <button
-              type="submit"
-              disabled={!canSubmit}
-              className="px-5 py-2 rounded-xl bg-zinc-950 hover:bg-zinc-800 disabled:bg-zinc-200 disabled:text-zinc-400 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
-            >
+            <button type="submit" disabled={!canSubmit} className="btn btn-primary">
               {submitting ? 'Menyimpan...' : 'Simpan Booking'}
             </button>
           </div>
@@ -776,60 +764,57 @@ const BookingDetailModal: React.FC<{
   onDelete: () => void;
   onClose: () => void;
 }> = ({ booking, equipment, onDelete, onClose }) => (
-  <div className="fixed inset-0 z-50 bg-zinc-950/55 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-    <div className="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
-      <div className="px-5 py-4 border-b border-zinc-100 flex items-center justify-between">
+  <div className="modal-overlay">
+    <div className="modal-sheet narrow">
+      <div className="modal-head">
         <div className="min-w-0">
-          <h3 className="font-extrabold text-zinc-950 text-sm truncate">
+          <h3 className="text-[15px] font-semibold text-[var(--ink)] truncate">
             {equipment?.name ?? 'Alat'}
           </h3>
-          <p className="text-[11px] text-zinc-400 truncate">{equipment?.ownerName ?? '-'}</p>
+          <p className="text-[12px] text-[var(--ink-3)] truncate">{equipment?.ownerName ?? '-'}</p>
         </div>
-        <button
-          onClick={onClose}
-          className="p-1.5 rounded-xl text-zinc-400 hover:bg-zinc-100 cursor-pointer"
-        >
+        <button onClick={onClose} aria-label="Tutup" className="modal-x">
           <X className="w-5 h-5" />
         </button>
       </div>
 
-      <div className="p-5 space-y-3.5">
-        <div className="grid grid-cols-2 gap-2.5 text-xs">
-          <div className="p-3 rounded-2xl bg-zinc-50">
-            <p className="text-[10px] font-bold text-zinc-400 uppercase">Pemesan</p>
-            <p className="font-bold text-zinc-900 mt-0.5">{booking.bookerName}</p>
+      <div className="modal-body">
+        <div className="grid grid-cols-2 gap-2 text-[12px]">
+          <div className="info-box">
+            <p className="info-label">Pemesan</p>
+            <p className="font-semibold text-[var(--ink)] mt-0.5">{booking.bookerName}</p>
           </div>
-          <div className="p-3 rounded-2xl bg-zinc-50">
-            <p className="text-[10px] font-bold text-zinc-400 uppercase">Keperluan</p>
-            <p className="font-bold text-zinc-900 mt-0.5">{booking.purpose}</p>
+          <div className="info-box">
+            <p className="info-label">Keperluan</p>
+            <p className="font-semibold text-[var(--ink)] mt-0.5">{booking.purpose}</p>
           </div>
-          <div className="p-3 rounded-2xl bg-zinc-50">
-            <p className="text-[10px] font-bold text-zinc-400 uppercase">Mulai</p>
-            <p className="font-bold text-zinc-900 mt-0.5">{formatDateTimeId(booking.startAt)}</p>
+          <div className="info-box">
+            <p className="info-label">Mulai</p>
+            <p className="font-semibold text-[var(--ink)] mt-0.5">
+              {formatDateTimeId(booking.startAt)}
+            </p>
           </div>
-          <div className="p-3 rounded-2xl bg-zinc-50">
-            <p className="text-[10px] font-bold text-zinc-400 uppercase">Selesai</p>
-            <p className="font-bold text-zinc-900 mt-0.5">{formatDateTimeId(booking.endAt)}</p>
+          <div className="info-box">
+            <p className="info-label">Selesai</p>
+            <p className="font-semibold text-[var(--ink)] mt-0.5">
+              {formatDateTimeId(booking.endAt)}
+            </p>
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-1">
+        <div className="flex items-center justify-between gap-2 pt-1">
           <button
             type="button"
             onClick={() => {
               if (window.confirm('Batalkan booking ini?')) onDelete();
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer"
+            className="btn btn-danger-soft"
           >
             <Trash2 className="w-3.5 h-3.5" />
             Batalkan
           </button>
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl bg-zinc-950 text-white text-xs font-bold cursor-pointer"
-          >
+          <button type="button" onClick={onClose} className="btn btn-primary">
             Tutup
           </button>
         </div>

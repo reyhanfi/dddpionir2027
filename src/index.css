@@ -771,6 +771,94 @@ button.kpi:hover {
   }
 }
 
+/* carousel latar hero: slide bergeser satu per satu */
+.hero-stage {
+  touch-action: pan-y;
+}
+
+.hero-track {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  transition: transform 620ms var(--ease-out-quint);
+  will-change: transform;
+}
+
+.hero-track[data-drag] {
+  transition: none;
+}
+
+.hero-slide {
+  position: relative;
+  flex: 0 0 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.hero-slide img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* lapisan gelap supaya teks di kiri tetap terbaca di atas foto */
+.hero-slide-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, oklch(14% 0.03 165 / 0.94) 0%, oklch(14% 0.03 165 / 0.82) 44%, oklch(14% 0.03 165 / 0.3) 74%, oklch(14% 0.03 165 / 0.06) 100%),
+    linear-gradient(0deg, oklch(14% 0.03 165 / 0.4), transparent 55%);
+}
+
+.hero-next {
+  position: absolute;
+  right: 14px;
+  top: 50%;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: oklch(100% 0 0 / 0.14);
+  color: var(--hero-ink);
+  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.3), inset 0 0 0 1px oklch(100% 0 0 / 0.16);
+  backdrop-filter: blur(8px);
+  transform: translateY(-50%);
+  cursor: pointer;
+  transition: background-color var(--dur-short) var(--ease), transform var(--dur-short) var(--ease);
+}
+
+.hero-next:hover {
+  background: oklch(100% 0 0 / 0.26);
+}
+
+.hero-next:active {
+  transform: translateY(-50%) scale(0.94);
+}
+
+@media (max-width: 639px) {
+  .hero-next {
+    top: 16px;
+    right: 16px;
+    transform: none;
+  }
+  .hero-next:active {
+    transform: scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-track {
+    transition: none;
+  }
+}
+
 .hero-cta {
   background: oklch(98% 0.01 150);
   color: oklch(28% 0.055 164);

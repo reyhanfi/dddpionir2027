@@ -16,7 +16,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { SubdivisionIcon } from './components/DomainIcons';
-import { HeroScene } from './components/HeroScene';
+import { HeroCarousel } from './components/HeroCarousel';
 import { EquipmentBookingPage } from './components/EquipmentBookingPage';
 import { EquipmentDetailPage } from './components/EquipmentDetailPage';
 import { EquipmentListPage } from './components/EquipmentListPage';
@@ -314,18 +314,7 @@ export function App() {
                 {/* Baris atas: kartu pembuka hijau + akses cepat */}
                 <div className="grid gap-4 lg:grid-cols-12 lg:items-stretch">
                   <div className="hero-mesh rounded-[22px] overflow-hidden lg:col-span-8 flex flex-col">
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={() => setShowOrganizerModal(true)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault();
-                          setShowOrganizerModal(true);
-                        }
-                      }}
-                      className="relative flex-1 p-5 lg:p-8 flex items-start justify-between gap-3 cursor-pointer select-none overflow-hidden"
-                    >
+                    <HeroCarousel onActivate={() => setShowOrganizerModal(true)}>
                       <div className="relative z-10 min-w-0 max-w-full lg:max-w-[56%] home-anim home-anim-1">
                         <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[var(--hero-ink-2)]">
                           PIONIR 2027 · Divisi DDD
@@ -356,9 +345,7 @@ export function App() {
                           )}
                         </div>
                       </div>
-
-                      <HeroScene />
-                    </div>
+                    </HeroCarousel>
 
                     <div className="hero-bar home-anim home-anim-2">
                       <div className="hero-progress">

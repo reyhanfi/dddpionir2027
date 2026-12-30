@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Archive,
   CalendarRange,
@@ -48,8 +48,23 @@ export function App() {
   const [navDir, setNavDir] = useState<'forward' | 'back'>('forward');
   const [pendingUnlockSub, setPendingUnlockSub] = useState<Subdivision | null>(null);
   const [showOrganizerModal, setShowOrganizerModal] = useState(false);
+  const heroTapCount = useRef(0);
+  const heroTapTimer = useRef<number | null>(null);
 
   const currentRoute = routeStack[routeStack.length - 1];
+
+  const handleHeroTap = () => {
+    heroTapCount.current += 1;
+    if (heroTapTimer.current) window.clearTimeout(heroTapTimer.current);
+    if (heroTapCount.current >= 5) {
+      heroTapCount.current = 0;
+      setShowOrganizerModal(true);
+      return;
+    }
+    heroTapTimer.current = window.setTimeout(() => {
+      heroTapCount.current = 0;
+    }, 1800);
+  };
 
   const pushRoute = (next: RouteView) => {
     setNavDir('forward');
@@ -250,16 +265,9 @@ export function App() {
               </span>
               <span className="side-user-txt">
                 <strong>{store.isOrganizer ? 'Mode Organizer' : 'Mode Tamu'}</strong>
-                <span>{store.isOrganizer ? 'Akses penuh aktif' : 'Butuh password organizer'}</span>
+                <span>{store.isOrganizer ? 'Akses penuh aktif' : 'Akses terbatas'}</span>
               </span>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowOrganizerModal(true)}
-              className="btn btn-secondary btn-sm btn-block"
-            >
-              {store.isOrganizer ? 'Kelola Organizer' : 'Masuk Organizer'}
-            </button>
           </div>
         </aside>
 
@@ -293,15 +301,6 @@ export function App() {
               >
                 <RefreshCw className={`w-4 h-4 ${store.loading ? 'animate-spin' : ''}`} />
               </button>
-              <button
-                type="button"
-                onClick={() => setShowOrganizerModal(true)}
-                title={store.isOrganizer ? 'Mode Organizer' : 'Akses Organizer'}
-                aria-label="Akses Organizer"
-                className="icon-btn"
-              >
-                <ShieldCheck className="w-4 h-4" />
-              </button>
             </div>
           </header>
 
@@ -314,7 +313,7 @@ export function App() {
                 {/* Baris atas: kartu pembuka hijau + akses cepat */}
                 <div className="grid gap-4 lg:grid-cols-12 lg:items-stretch">
                   <div className="hero-mesh rounded-[22px] overflow-hidden lg:col-span-8 flex flex-col">
-                    <HeroCarousel onActivate={() => setShowOrganizerModal(true)}>
+                    <HeroCarousel onActivate={handleHeroTap}>
                       <div className="relative z-10 min-w-0 max-w-full lg:max-w-[56%] home-anim home-anim-1">
                         <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[var(--hero-ink-2)]">
                           PIONIR 2027 · Divisi DDD
@@ -331,19 +330,6 @@ export function App() {
                         <p className="mt-3 text-[13px] lg:text-[15px] leading-relaxed text-[var(--hero-ink-2)] max-w-[28rem]">
                           Link subdivisi, info agenda, dan pencatatan peminjaman alat.
                         </p>
-
-                        <div className="mt-5 flex items-center gap-2 flex-wrap">
-                          <span className="hero-cta inline-flex items-center gap-1.5 h-10 px-4 rounded-full text-[13px] font-semibold">
-                            <Sparkles className="w-4 h-4 text-[var(--hero-sun)]" />
-                            {store.isOrganizer ? 'Mode Organizer aktif' : 'Ketuk untuk organizer'}
-                          </span>
-                          {store.isOrganizer && (
-                            <span className="hero-glass inline-flex items-center gap-1 h-10 px-3.5 rounded-full text-[12px] font-semibold text-[var(--hero-ink)]">
-                              <ShieldCheck className="w-3.5 h-3.5 text-[var(--hero-sun)]" />
-                              Organizer
-                            </span>
-                          )}
-                        </div>
                       </div>
                     </HeroCarousel>
 
@@ -364,20 +350,10 @@ export function App() {
                         <span className="inline-flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full bg-[var(--good)]" />
                           {diSekreCount} di sekre
-                          <span className="text-[var(--hero-ink-2)] font-medium">
-                            {store.equipment.length
-                              ? `${Math.round((diSekreCount / store.equipment.length) * 100)}%`
-                              : '0%'}
-                          </span>
                         </span>
                         <span className="inline-flex items-center gap-2">
                           <span className="w-2 h-2 rounded-full bg-[var(--warn)]" />
                           {dipinjamCount} dipinjam
-                          <span className="text-[var(--hero-ink-2)] font-medium">
-                            {store.equipment.length
-                              ? `${Math.round((dipinjamCount / store.equipment.length) * 100)}%`
-                              : '0%'}
-                          </span>
                         </span>
                         <span className="inline-flex items-center gap-2">
                           <span className="w-2 h-2 rounded-sm bg-[oklch(80%_0.1_250)]" />

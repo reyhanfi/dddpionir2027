@@ -112,6 +112,12 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
         <h2 className="text-base font-extrabold text-zinc-950 leading-tight">{title}</h2>
       </div>
 
+      {store.syncError && (
+        <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+          {store.syncError}
+        </div>
+      )}
+
       {/* Search & Document Type Dropdown */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">

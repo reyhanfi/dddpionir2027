@@ -25,7 +25,9 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
   const [subdivision, setSubdivision] = useState<Subdivision | ''>(daily.player.subdivision || '');
   const [photo, setPhoto] = useState('');
   const [message, setMessage] = useState('');
+  const [limitOpen, setLimitOpen] = useState(false);
   const attendanceMotion = useModalMotion(() => setPlaying(false), { open: playing, blocked: daily.saving });
+  const limitMotion = useModalMotion(() => setLimitOpen(false), { open: limitOpen });
 
   const start = weekStart(today);
   const myDays = daily.completions.filter(c => c.playerId === daily.player.id).map(c => c.day);
@@ -52,12 +54,12 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
         {daily.loading || (account.loading && !account.profile) ? <StreakSkeleton /> : <>
           <div className="streak-heading"><Flame size={20} /><span>Streak kamu</span></div>
           <div className="streak-number">{stats.current}<span>hari</span></div>
-          <span className="streak-photo-count">{todayPhotos}/{MAX_DAILY_PHOTOS} foto hari ini</span>
           <button
             className="daily-play"
-            disabled={daily.loading || account.loading || daily.saving || done || Boolean(daily.error)}
+            disabled={daily.loading || account.loading || daily.saving || Boolean(daily.error)}
             onClick={() => {
               if (isSupabaseConfigured && !account.profile) { account.setShowAccount(true); return; }
+              if (done) { setLimitOpen(true); return; }
               setMessage('');
               setPlaying(true);
             }}
@@ -66,12 +68,10 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
             {daily.loading || account.loading
               ? 'Memuat…'
               : done
-                ? `Sudah absen (${MAX_DAILY_PHOTOS}/${MAX_DAILY_PHOTOS})`
+                ? 'Sudah absen'
                 : isSupabaseConfigured && !account.user
                   ? 'Masuk untuk absen'
-                  : todayPhotos > 0
-                    ? `Tambah foto (${todayPhotos}/${MAX_DAILY_PHOTOS})`
-                    : 'Nyalakan streak'}
+                  : 'Nyalakan streak'}
             {!done && <ArrowRight size={16} />}
           </button>
         </>}
@@ -146,7 +146,16 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
             attendanceMotion.complete(); setPhoto('');
             document.querySelector<HTMLButtonElement>('.daily-play')?.focus();
           }
-        } catch (err) { setMessage(err instanceof Error ? err.message : 'Gagal menyimpan progres. Coba lagi.'); }
+        } catch (err) {
+          const nextMessage = err instanceof Error ? err.message : 'Gagal menyimpan progres. Coba lagi.';
+          if (/batas \d+ foto absen/i.test(nextMessage)) {
+            attendanceMotion.complete();
+            setPhoto('');
+            setLimitOpen(true);
+          } else {
+            setMessage(nextMessage);
+          }
+        }
       }}>
         {account.profile ? (
           <div className="attendance-profile">
@@ -165,6 +174,13 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
         {message && <p className="game-message" role="alert">{message}</p>}
         <button className="daily-play game-submit" disabled={daily.saving}>{daily.saving ? 'Menyimpan…' : 'Kirim foto'}<ArrowRight size={16} /></button>
       </form>
+    </dialog>}
+
+    {limitOpen && <dialog {...limitMotion.dialogProps} aria-labelledby="daily-limit-title" className="daily-dialog animated-modal">
+      <div className="game-title-row"><span className="eyebrow">BATAS HARIAN</span><button className="icon-btn" aria-label="Tutup pemberitahuan" onClick={limitMotion.close}><X size={18} /></button></div>
+      <h2 id="daily-limit-title">Batas unggah harian</h2>
+      <p>Kamu sudah mencapai batas unggah foto hari ini. Coba lagi besok ya.</p>
+      <button type="button" className="daily-play" onClick={limitMotion.close}>Oke</button>
     </dialog>}
   </div>;
 }

@@ -1,0 +1,136 @@
+import { hasSignedInProfile, requireSignedInProfile } from '../utils/access';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { supabase } from '../lib/supabase';
+import { readLocalAttendance, saveLocalAttendance } from '../lib/attendanceStorage';
+import { DailyCompletion, DailyPlayer, dayKey, validateAttendance } from '../utils/daily';
+import { Subdivision } from '../types';
+import { useAccount } from './AccountContext';
+
+export const attendanceUsesDrive = import.meta.env.VITE_ATTENDANCE_STORAGE === 'drive';
+
+const KEY = 'ddd_attendance_profile_v1';
+interface Profile extends DailyPlayer { subdivision?: Subdivision }
+function initialProfile(): Profile {
+  try {
+    const data = JSON.parse(localStorage.getItem(KEY) || 'null');
+    if (typeof data?.id === 'string' && typeof data?.name === 'string') return data;
+  } catch { /* Invalid profile: start a new guest identity. */ }
+  return { id: crypto.randomUUID(), name: '' };
+}
+
+async function readCloudRows(table: 'attendance_profiles' | 'attendance_entries') {
+  if (!supabase) return [];
+  const rows: Record<string, any>[] = [];
+  for (let from = 0; ; from += 500) {
+    let query = supabase.from(table).select('*').order(table === 'attendance_profiles' ? 'id' : 'player_id');
+    if (table === 'attendance_entries') query = query.order('day');
+    const result = await query.range(from, from + 499);
+    if (result.error) throw new Error('Absen belum tersambung. Jalankan supabase/attendance.sql di SQL Editor, lalu coba lagi.');
+    rows.push(...result.data);
+    if (result.data.length < 500) break;
+  }
+  return rows;
+}
+
+export function useDailyStore() {
+  const account = useAccount();
+  const authorized = hasSignedInProfile(account.user, account.profile);
+  const accountId = useRef<string | null>(null);
+  accountId.current = authorized ? account.user!.id : null;
+  const [localPlayer, setPlayer] = useState(initialProfile);
+  const player: Profile = account.profile ?? (account.user ? { id: account.user.id, name: '' } : supabase ? { id: '', name: '' } : localPlayer);
+  const [players, setPlayers] = useState<DailyPlayer[]>([]);
+  const [completions, setCompletions] = useState<DailyCompletion[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const savingRef = useRef(false);
+  const hasLoaded = useRef(false);
+
+  const refresh = useCallback(async () => {
+    const identity = accountId.current;
+    if (!supabase || !authorized || !identity) { setPlayers([]); setCompletions([]); setLoading(false); return; }
+    setLoading(!hasLoaded.current);
+    try {
+      if (supabase) {
+        const [p, c] = await Promise.all([readCloudRows('attendance_profiles'), readCloudRows('attendance_entries')]);
+        if (accountId.current !== identity) return;
+        const photoRevision = Date.now();
+        setPlayers(p.map(row => ({ id: row.id, name: row.name })));
+        setCompletions(c.map(row => ({ playerId: row.player_id, day: row.day, name: row.name, subdivision: row.subdivision,
+          photoUrl: row.photo_drive_id ? `/api/attendance-photo?id=${encodeURIComponent(row.photo_drive_id)}&v=${photoRevision}` : `storage://attendance-photos/${row.photo_path}` })));
+      } else {
+        const entries = await readLocalAttendance();
+        setCompletions(entries);
+        setPlayers([...new Map(entries.map(entry => [entry.playerId, { id: entry.playerId, name: entry.name }])).values()]);
+      }
+      hasLoaded.current = true;
+      setError('');
+    } catch (err) { setError(err instanceof Error ? err.message : 'Gagal memuat absen. Coba lagi.'); }
+    finally { setLoading(false); }
+  }, [authorized, account.user?.id]);
+
+  useEffect(() => {
+    void refresh();
+    const client = supabase;
+    if (!authorized) return;
+    const channel = client?.channel('attendance-events')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_entries' }, () => void refresh())
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_profiles' }, () => void refresh())
+      .subscribe();
+    const visible = () => { if (document.visibilityState === 'visible') void refresh(); };
+    const storage = (event: StorageEvent) => { if (event.key === 'ddd_attendance_updated') void refresh(); };
+    document.addEventListener('visibilitychange', visible);
+    window.addEventListener('storage', storage);
+    return () => {
+      document.removeEventListener('visibilitychange', visible);
+      window.removeEventListener('storage', storage);
+      if (client && channel) void client.removeChannel(channel);
+    };
+  }, [refresh]);
+
+  async function complete(name: string, subdivision: Subdivision, photoUrl: string, day: string) {
+    if (savingRef.current) return false;
+    requireSignedInProfile(account.user, account.profile);
+    name = account.profile?.name ?? name;
+    subdivision = account.profile?.subdivision ?? subdivision;
+    validateAttendance(name, subdivision, photoUrl, day);
+    if (completions.some(c => c.playerId === player.id && c.day === day)) throw new Error('Kamu sudah absen hari ini.');
+    savingRef.current = true;
+    setSaving(true);
+    try {
+      const profile = { ...player, name: name.trim(), subdivision };
+      // Persist identity before the photo, so a storage failure cannot orphan the participant.
+      try { localStorage.setItem(KEY, JSON.stringify(profile)); }
+      catch { throw new Error('Izinkan penyimpanan browser agar identitas dan streak kamu tetap tersimpan.'); }
+      if (supabase && attendanceUsesDrive) {
+        const { data } = await supabase.auth.getSession();
+        if (!data.session) throw new Error('Sesi berakhir. Silakan masuk lagi.');
+        const response = await fetch('/api/attendance-photo', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session.access_token}` },
+          body: JSON.stringify({ playerId: profile.id, name: profile.name, subdivision, day, photoUrl }),
+        });
+        if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Server Drive belum tersedia. Gunakan deployment Vercel atau vercel dev untuk integrasi Drive.');
+        const result = await response.json();
+        if (!response.ok || !result.saved) throw new Error(result.error || 'Foto belum tersimpan di Drive. Coba lagi.');
+      } else if (supabase) {
+        const bytes = Uint8Array.from(atob(photoUrl.split(',')[1]), char => char.charCodeAt(0));
+        const path = `${profile.id}/${day}.webp`;
+        const uploaded = await supabase.storage.from('attendance-photos').upload(path, new Blob([bytes], { type: 'image/webp' }), { contentType: 'image/webp', upsert: false });
+        // A previous successful upload can be reused if the final RPC had failed.
+        if (uploaded.error && !/already exists|duplicate/i.test(uploaded.error.message)) throw new Error('Foto gagal diunggah. Periksa koneksi dan setup attendance.sql, lalu coba lagi.');
+        if (day !== dayKey()) throw new Error('Hari sudah berganti. Buka kembali absen hari ini.');
+        const result = await supabase.rpc('submit_attendance', { p_player_id: profile.id, p_name: profile.name, p_subdivision: subdivision, p_day: day, p_photo_path: path });
+        if (result.error) throw new Error('Absen belum tersimpan ke server. Coba lagi; jika hari berganti, buka absen hari ini.');
+      } else {
+        await saveLocalAttendance({ playerId: profile.id, day, name: profile.name, subdivision, photoUrl });
+      }
+      setPlayer(profile);
+      try { localStorage.setItem('ddd_attendance_updated', String(Date.now())); } catch { /* Identity is already saved. */ }
+      await refresh();
+      return true;
+    } finally { savingRef.current = false; setSaving(false); }
+  }
+
+  return { player, players, completions, loading, saving, error, complete, refresh };
+}

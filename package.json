@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "test": "node --test tests/*.test.mjs",
+    "build": "tsc --noEmit && vite build && node scripts/build-pwa.mjs",
+    "preview": "vite preview",
+    "perf:preview": "npm run build && vite preview --host 127.0.0.1 --port 4174 --strictPort"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

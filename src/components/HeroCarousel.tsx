@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { heroImages } from '../assets/hero-images.generated';
 
 /* Semua gambar di folder ini otomatis jadi slide. Urut sesuai nama file (foto 1, foto 2, ...). */
 const photoModules = import.meta.glob('../assets/hero/*.{jpg,jpeg,png,webp,avif}', {
@@ -10,11 +11,23 @@ const photoModules = import.meta.glob('../assets/hero/*.{jpg,jpeg,png,webp,avif}
 
 const PHOTOS = Object.keys(photoModules)
   .sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }))
-  .map((key) => photoModules[key]);
+  .map((key) => {
+    const name = key.split('/').pop()!;
+    const optimized = heroImages[name as keyof typeof heroImages];
+    return {
+      id: key,
+      src: optimized?.variants.find(variant => variant.width >= 960)?.url || optimized?.variants[optimized.variants.length - 1]?.url || photoModules[key],
+      srcSet: optimized?.variants.map(variant => `${variant.url} ${variant.width}w`).join(', '),
+      width: optimized?.width,
+      height: optimized?.height,
+    };
+  });
+
+const PHOTO_SIZES = '(max-width: 767px) calc(100vw - 36px), (max-width: 1023px) 60vw, 700px';
 
 interface HeroCarouselProps {
-  onActivate: () => void;
-  children: ReactNode;
+  onActivate?: () => void;
+  children?: ReactNode;
 }
 
 export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children }) => {
@@ -23,6 +36,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
   const slides = total ? [PHOTOS[total - 1], ...PHOTOS, PHOTOS[0]] : [];
   const [pos, setPos] = useState(1);
   const [instant, setInstant] = useState(false);
+  const [requested, setRequested] = useState(() => new Set(PHOTOS.slice(0, 1).map(photo => photo.id)));
   const [dragX, setDragX] = useState<number | null>(null);
   const drag = useRef<{
     id: number;
@@ -46,6 +60,12 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
 
   const go = (step: number) => {
     if (!total) return;
+    const next = Math.max(0, Math.min(total + 1, pos + step));
+    setRequested(previous => new Set([...previous, slides[next].id]));
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setPos(prev => ((prev - 1 + step + total) % total) + 1);
+      return;
+    }
     setPos((prev) => Math.max(0, Math.min(total + 1, prev + step)));
   };
 
@@ -63,6 +83,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!total || e.button !== 0) return;
     if ((e.target as HTMLElement).closest('button')) return;
+    setRequested(previous => new Set([...previous, slides[Math.max(0, pos - 1)].id, slides[Math.min(total + 1, pos + 1)].id]));
     drag.current = {
       id: e.pointerId,
       startX: e.clientX,
@@ -104,13 +125,14 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
 
   const handleClick = () => {
     if (suppressClick.current) return;
-    onActivate();
+    onActivate?.();
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if ((e.target as HTMLElement).closest('button')) return;
     if (e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
-      onActivate();
+      onActivate?.();
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
       go(1);
@@ -122,7 +144,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
 
   return (
     <div
-      role="button"
+      role={onActivate ? 'button' : 'region'}
       tabIndex={0}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
@@ -130,7 +152,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
       onPointerMove={handlePointerMove}
       onPointerUp={(e) => finishDrag(e, false)}
       onPointerCancel={(e) => finishDrag(e, true)}
-      aria-label="Latar hero"
+      aria-label="Foto dokumentasi DDD"
       className="hero-stage relative flex-1 p-5 lg:p-8 flex items-start justify-between gap-3 cursor-pointer select-none overflow-hidden"
     >
       <div
@@ -141,13 +163,13 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
         }}
         onTransitionEnd={handleTransitionEnd}
       >
-        {slides.map((src, i) => (
+        {slides.map((photo, i) => (
           <div
-            key={`${src}-${i}`}
+            key={`${photo.id}-${i}`}
             className="hero-slide"
             aria-hidden={i !== pos}
           >
-            <img src={src} alt="" draggable={false} loading={i <= 2 ? 'eager' : 'lazy'} />
+            {requested.has(photo.id) && <img src={photo.src} srcSet={photo.srcSet} sizes={PHOTO_SIZES} width={photo.width} height={photo.height} alt="" draggable={false} loading={i === 1 || i === pos ? 'eager' : 'lazy'} fetchPriority={i === 1 ? 'high' : 'low'} decoding="async" />}
             <span className="hero-slide-shade" />
           </div>
         ))}
@@ -155,6 +177,15 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
 
       {children}
 
+      {total > 0 && (
+        <button
+          type="button"
+          className="hero-next hero-previous"
+          onClick={(e) => { e.stopPropagation(); go(-1); }}
+          aria-label="Foto sebelumnya"
+          title="Geser ke foto sebelumnya"
+        ><ChevronLeft className="w-5 h-5" /></button>
+      )}
       {total > 0 && (
         <button
           type="button"

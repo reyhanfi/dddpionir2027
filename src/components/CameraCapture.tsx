@@ -14,6 +14,8 @@ interface CameraCaptureProps {
   photoUrl: string;
   onPhotoReady: (dataUrl: string) => void;
   onClear: () => void;
+  preferredFacing?: 'environment' | 'user';
+  imageFormat?: 'image/jpeg' | 'image/webp';
 }
 
 export const CameraCapture: React.FC<CameraCaptureProps> = ({
@@ -21,19 +23,23 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   photoUrl,
   onPhotoReady,
   onClear,
+  preferredFacing = 'environment',
+  imageFormat = 'image/jpeg',
 }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const cameraRequest = useRef(0);
   const nativeCameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [starting, setStarting] = useState(false);
-  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>(preferredFacing);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [compressing, setCompressing] = useState(false);
 
   const stopStream = useCallback(() => {
+    cameraRequest.current++;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
@@ -47,6 +53,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   // Ensure camera hardware is always released on unmount
   useEffect(() => {
     return () => {
+      cameraRequest.current++;
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
@@ -73,6 +80,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     }
 
     stopStream();
+    const requestId = cameraRequest.current;
     setStarting(true);
 
     try {
@@ -87,6 +95,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
           audio: false,
         });
       } catch {
+        if (requestId !== cameraRequest.current) return;
         // Fallback to any available camera (e.g. laptop webcam without facingMode)
         stream = await navigator.mediaDevices.getUserMedia({
           video: true,
@@ -94,10 +103,16 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
         });
       }
 
+      if (requestId !== cameraRequest.current) {
+        stream.getTracks().forEach(track => track.stop());
+        return;
+      }
       streamRef.current = stream;
-      setFacingMode(preferredFacing);
+      const actualFacing = stream.getVideoTracks()[0]?.getSettings().facingMode;
+      setFacingMode(actualFacing === 'user' || actualFacing === 'environment' ? actualFacing : preferredFacing);
       setCameraActive(true);
     } catch (err) {
+      if (requestId !== cameraRequest.current) return;
       const name = err instanceof DOMException ? err.name : '';
       if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         setErrorMsg('Izin kamera ditolak. Izinkan akses kamera di browser atau gunakan Galeri.');
@@ -109,7 +124,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
         setErrorMsg('Kamera gagal dibuka. Coba lagi atau gunakan Kamera HP / Galeri.');
       }
     } finally {
-      setStarting(false);
+      if (requestId === cameraRequest.current) setStarting(false);
     }
   };
 
@@ -125,10 +140,9 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     const maxWidth = 960;
     let width = video.videoWidth;
     let height = video.videoHeight;
-    if (width > maxWidth) {
-      height = Math.round((height * maxWidth) / width);
-      width = maxWidth;
-    }
+    const scale = Math.min(1, maxWidth / Math.max(width, height));
+    width = Math.max(1, Math.round(width * scale));
+    height = Math.max(1, Math.round(height * scale));
 
     const canvas = document.createElement('canvas');
     canvas.width = width;
@@ -136,8 +150,16 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    if (facingMode === 'user') {
+      ctx.translate(width, 0);
+      ctx.scale(-1, 1);
+    }
     ctx.drawImage(video, 0, 0, width, height);
-    const dataUrl = canvas.toDataURL('image/jpeg', 0.76);
+    const dataUrl = canvas.toDataURL(imageFormat, 0.72);
+    if (!dataUrl.startsWith(`data:${imageFormat};base64,`)) {
+      setErrorMsg('Browser belum mendukung konversi foto. Coba Chrome atau Safari terbaru.');
+      return;
+    }
     stopStream();
     onPhotoReady(dataUrl);
   };
@@ -145,14 +167,19 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   const handleFileInput = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > 25 * 1024 * 1024) {
+      setErrorMsg('Pilih gambar berukuran maksimal 25 MB.');
+      e.target.value = '';
+      return;
+    }
     setErrorMsg(null);
     setCompressing(true);
     try {
-      const compressed = await compressImageFile(file);
+      const compressed = await compressImageFile(file, 960, 0.72, imageFormat);
       stopStream();
       onPhotoReady(compressed);
-    } catch {
-      setErrorMsg('Gagal memproses file gambar.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal memproses file gambar.');
     } finally {
       setCompressing(false);
       e.target.value = '';
@@ -173,7 +200,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
         ref={nativeCameraInputRef}
         type="file"
         accept="image/*"
-        capture="environment"
+        capture={preferredFacing}
         onChange={handleFileInput}
         className="hidden"
       />
@@ -213,6 +240,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               playsInline
               muted
               className="w-full h-60 object-cover bg-black"
+              style={{ transform: facingMode === 'user' ? 'scaleX(-1)' : undefined }}
             />
             <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-white text-[10px] font-semibold">
               <span className="w-2 h-2 rounded-full bg-[var(--hero-sun)] animate-pulse" />
@@ -259,14 +287,14 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               ? 'Mengaktifkan kamera...'
               : compressing
                 ? 'Mengompres foto...'
-                : 'Ambil Foto Kondisi Alat'}
+                : preferredFacing === 'user' ? 'Ambil foto wajah untuk absen hari ini' : 'Ambil Foto Kondisi Alat'}
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-2">
             <button
               type="button"
               disabled={starting || compressing}
-              onClick={() => startLiveCamera('environment')}
+              onClick={() => startLiveCamera(preferredFacing)}
               className="btn btn-primary btn-sm"
             >
               <Camera className="w-3.5 h-3.5" />

@@ -10,6 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { useAccount } from '../store/AccountContext';
 import { AppStore } from '../store/useAppStore';
 import { HubLink, LinkKind, LinkSection } from '../types';
 import { LINK_KIND_META, SUBDIVISION_META } from '../utils/labels';
@@ -30,6 +31,8 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
   section,
   onBack,
 }) => {
+  const account = useAccount();
+  const canAdd = Boolean(account.profile);
   const [showAddModal, setShowAddModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<'ALL' | LinkKind>('ALL');
@@ -46,13 +49,14 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
 
   const isJundan = section === 'JUNDAN';
   const isUmum = section === 'UMUM';
-  const isSubdivision = !isJundan && !isUmum;
+  const isAllDdd = section === 'ALL_DDD';
   const title = isJundan
     ? 'jundan'
     : isUmum
-      ? 'Info & Agenda'
+      ? 'Info & Agenda Umum'
+      : isAllDdd ? 'All DDD'
       : SUBDIVISION_META[section].label;
-  const tone = isJundan ? 'tone-amber' : isUmum ? 'tone-green' : SUBDIVISION_META[section].tone;
+  const tone = isJundan ? 'tone-amber' : isUmum || isAllDdd ? 'tone-green' : SUBDIVISION_META[section].tone;
   const hasActiveFilter = kindFilter !== 'ALL' || Boolean(searchQuery.trim());
 
   return (
@@ -65,24 +69,10 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
         </button>
 
         <div className="flex items-center gap-1.5">
-          {isSubdivision && !store.isOrganizer && (
-            <button
-              onClick={() => {
-                store.lockSubdivision(section);
-                onBack();
-              }}
-              title="Kunci Akses"
-              aria-label="Kunci akses"
-              className="icon-btn danger"
-            >
-              <Lock className="w-4 h-4" />
-            </button>
-          )}
-
-          <button onClick={() => setShowAddModal(true)} className="btn btn-primary">
+          {canAdd && <button onClick={() => setShowAddModal(true)} className="btn btn-primary">
             <Plus className="w-3.5 h-3.5" />
             Tambah Link
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -91,7 +81,7 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
         <span className="tile tile-lg">
           {isJundan ? (
             <Archive className="w-5 h-5" />
-          ) : isUmum ? (
+          ) : isUmum || isAllDdd ? (
             <FolderKanban className="w-5 h-5" />
           ) : (
             <SubdivisionIcon sub={section} className="w-5 h-5" />
@@ -153,7 +143,7 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
 
       {/* Links List */}
       <div className="grid gap-2 sm:grid-cols-2 stagger">
-        {sectionItems.length === 0 ? (
+        {sectionItems.length === 0 && !canAdd ? <div className="card-flat px-5 py-8 text-center text-[13px] sm:col-span-2">Belum ada info atau agenda yang dibagikan.</div> : sectionItems.length === 0 ? (
           <button onClick={() => setShowAddModal(true)} className="empty-drop sm:col-span-2">
             + Tambah link pertama
           </button>

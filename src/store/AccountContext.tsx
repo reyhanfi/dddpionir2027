@@ -1,0 +1,87 @@
+import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { User } from '@supabase/supabase-js';
+import { supabase } from '../lib/supabase';
+import { Subdivision } from '../types';
+
+export interface MemberProfile { id: string; name: string; subdivision: Subdivision; isOrganizer: boolean }
+function useAccountState() {
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<MemberProfile | null>(null);
+  const [loading, setLoading] = useState(Boolean(supabase));
+  const [error, setError] = useState('');
+  const [showAccount, setShowAccount] = useState(false);
+  const profileRevision = useRef(0);
+  const activeUserId = useRef<string | null>(null);
+  const currentProfile = useRef<MemberProfile | null>(null);
+  const loadProfile = useCallback(async (nextUser: User | null) => {
+    const revision = ++profileRevision.current;
+    const sameAccount = activeUserId.current === (nextUser?.id ?? null);
+    activeUserId.current = nextUser?.id ?? null;
+    setUser(nextUser); setError('');
+    if (!sameAccount || !nextUser) { currentProfile.current = null; setProfile(null); }
+    if (!nextUser || !supabase) { setLoading(false); return; }
+    // Focus/token refresh for the same account must not flash the guest interface.
+    setLoading(!currentProfile.current);
+    try {
+      const result = await supabase.from('member_profiles').select('id,name,subdivision,is_organizer').eq('id', nextUser.id).maybeSingle();
+      if (revision !== profileRevision.current) return;
+      if (result.error) { setError('Profil belum bisa dimuat. Coba lagi atau periksa setup akun.'); return; }
+      const nextProfile: MemberProfile | null = result.data ? { id: result.data.id, name: result.data.name, subdivision: result.data.subdivision, isOrganizer: result.data.is_organizer === true } : null;
+      currentProfile.current = nextProfile;
+      setProfile(nextProfile);
+    } catch {
+      if (revision === profileRevision.current) setError('Koneksi terputus saat memperbarui profil. Coba lagi.');
+    } finally {
+      if (revision === profileRevision.current) setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    const client = supabase;
+    if (!client) return;
+    let active = true;
+    let revision = 0;
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+      revision++;
+      // Run profile queries outside Supabase's auth callback lock.
+      window.setTimeout(() => { if (active) void loadProfile(session?.user ?? null); }, 0);
+    });
+    const initialRevision = revision;
+    void client.auth.getSession().then(({ data, error: authError }) => {
+      if (!active || revision !== initialRevision) return;
+      if (authError) { setError('Sesi belum dapat dimuat. Coba masuk lagi.'); setLoading(false); }
+      else void loadProfile(data.session?.user ?? null);
+    });
+    return () => { active = false; profileRevision.current++; subscription.unsubscribe(); };
+  }, [loadProfile]);
+  async function saveProfile(name: string, subdivision: Subdivision) {
+    if (!supabase || !user) throw new Error('Masuk terlebih dahulu.');
+    if (!name.trim() || name.trim().length > 40 || !['DESIGN', 'DEKOR', 'EDITING', 'DOKUM'].includes(subdivision)) throw new Error('Lengkapi nama dan subdivisi.');
+    const next = { id: user.id, name: name.trim(), subdivision };
+    const result = await supabase.from('member_profiles').upsert(next);
+    if (result.error) throw new Error('Profil belum tersimpan. Periksa setup accounts.sql.');
+    currentProfile.current = { ...next, isOrganizer: profile?.isOrganizer ?? false };
+    setProfile(currentProfile.current); setError('');
+  }
+  return { user, profile, loading, error, showAccount, setShowAccount, saveProfile,
+    refresh: () => loadProfile(user),
+    logout: async () => {
+      if (!supabase) return;
+      const { error: logoutError } = await supabase.auth.signOut();
+      if (logoutError) throw new Error('Keluar gagal. Coba lagi.');
+      profileRevision.current++;
+      activeUserId.current = null; currentProfile.current = null;
+      setUser(null); setProfile(null); setLoading(false); setShowAccount(false);
+    },
+  };
+}
+type Account = ReturnType<typeof useAccountState>;
+const AccountContext = createContext<Account | null>(null);
+export function AccountProvider({ children }: { children: ReactNode }) {
+  const account = useAccountState();
+  return <AccountContext.Provider value={account}>{children}</AccountContext.Provider>;
+}
+export function useAccount() {
+  const value = useContext(AccountContext);
+  if (!value) throw new Error('AccountProvider diperlukan.');
+  return value;
+}

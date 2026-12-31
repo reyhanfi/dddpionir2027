@@ -2,7 +2,7 @@ import { hasSignedInProfile, requireSignedInProfile } from '../utils/access';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { readLocalAttendance, saveLocalAttendance } from '../lib/attendanceStorage';
-import { DailyCompletion, DailyPlayer, dayKey, validateAttendance } from '../utils/daily';
+import { DailyCompletion, DailyPlayer, dayKey, validateAttendance, resolveAttendanceNames } from '../utils/daily';
 import { Subdivision } from '../types';
 import { useAccount } from './AccountContext';
 
@@ -22,10 +22,14 @@ async function readCloudRows(table: 'attendance_profiles' | 'attendance_entries'
   if (!supabase) return [];
   const rows: Record<string, any>[] = [];
   for (let from = 0; ; from += 500) {
-    let query = supabase.from(table).select('*').order(table === 'attendance_profiles' ? 'id' : 'player_id');
+    let query = table === 'attendance_profiles'
+      ? supabase.rpc('get_ddd_attendance_profiles').order('id')
+      : supabase.from(table).select('*').order('player_id');
     if (table === 'attendance_entries') query = query.order('day');
     const result = await query.range(from, from + 499);
-    if (result.error) throw new Error('Absen belum tersambung. Jalankan supabase/attendance.sql di SQL Editor, lalu coba lagi.');
+    if (result.error) throw new Error(table === 'attendance_profiles'
+      ? 'Nama peserta belum bisa dimuat. Periksa migrasi supabase/sync-member-names.sql.'
+      : 'Absen belum tersambung. Periksa migrasi tabel absen, lalu coba lagi.');
     rows.push(...result.data);
     if (result.data.length < 500) break;
   }
@@ -56,9 +60,10 @@ export function useDailyStore() {
         const [p, c] = await Promise.all([readCloudRows('attendance_profiles'), readCloudRows('attendance_entries')]);
         if (accountId.current !== identity) return;
         const photoRevision = Date.now();
-        setPlayers(p.map(row => ({ id: row.id, name: row.name })));
-        setCompletions(c.map(row => ({ playerId: row.player_id, day: row.day, name: row.name, subdivision: row.subdivision,
-          photoUrl: row.photo_drive_id ? `/api/attendance-photo?id=${encodeURIComponent(row.photo_drive_id)}&v=${photoRevision}` : `storage://attendance-photos/${row.photo_path}` })));
+        const people = p.map(row => ({ id: row.id, name: row.name }));
+        setPlayers(people);
+        setCompletions(resolveAttendanceNames(people, c.map(row => ({ playerId: row.player_id, day: row.day, name: row.name, subdivision: row.subdivision,
+          photoUrl: row.photo_drive_id ? `/api/attendance-photo?id=${encodeURIComponent(row.photo_drive_id)}&v=${photoRevision}` : `storage://attendance-photos/${row.photo_path}` }))));
       } else {
         const entries = await readLocalAttendance();
         setCompletions(entries);

@@ -2,6 +2,10 @@ import { Equipment, EquipmentLoan, Subdivision } from '../types';
 
 export interface DailyPlayer { id: string; name: string }
 export interface DailyCompletion { playerId: string; day: string; photoUrl: string; name: string; subdivision: Subdivision }
+export function resolveAttendanceNames(players: DailyPlayer[], completions: DailyCompletion[]): DailyCompletion[] {
+  const names = new Map(players.map(player => [player.id, player.name]));
+  return completions.map(entry => ({ ...entry, name: names.get(entry.playerId) ?? entry.name }));
+}
 const DAY_MS = 86400000;
 
 export function dayKey(date = new Date()): string {

@@ -53,6 +53,22 @@ function useAccountState() {
     });
     return () => { active = false; profileRevision.current++; subscription.unsubscribe(); };
   }, [loadProfile]);
+  useEffect(() => {
+    const client = supabase;
+    if (!client || !user) return;
+    let active = true;
+    const reload = () => { if (active) void loadProfile(user); };
+    const visible = () => { if (document.visibilityState === 'visible') reload(); };
+    const channel = client.channel(`member-profile-${user.id}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'member_profiles', filter: `id=eq.${user.id}` }, reload)
+      .subscribe();
+    document.addEventListener('visibilitychange', visible);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', visible);
+      void client.removeChannel(channel);
+    };
+  }, [user, loadProfile]);
   async function saveProfile(name: string, subdivision: Subdivision) {
     if (!supabase || !user) throw new Error('Masuk terlebih dahulu.');
     if (!name.trim() || name.trim().length > 40 || !['DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL'].includes(subdivision)) throw new Error('Lengkapi nama dan subdivisi.');

@@ -6,7 +6,20 @@ import ts from 'typescript';
 const { outputText } = ts.transpileModule(readFileSync(new URL('../src/utils/daily.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },
 });
-const { dayKey, shiftDay, weekStart, streakStats, validateAttendance, streakRanking, ownerRanking } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { dayKey, shiftDay, weekStart, streakStats, validateAttendance, streakRanking, ownerRanking, resolveAttendanceNames } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+
+test('nama katalog mengikuti UID profil tanpa mencampur akun bernama sama', () => {
+  const players = [{ id: 'a', name: 'Nama Baru' }, { id: 'b', name: 'Nama Lama' }];
+  const entries = [
+    { playerId: 'a', name: 'Nama Lama', day: '2027-01-01', photoUrl: 'foto-a', subdivision: 'INTERNAL' },
+    { playerId: 'b', name: 'Nama Lama', day: '2027-01-01', photoUrl: 'foto-b', subdivision: 'DESIGN' },
+    { playerId: 'historical', name: 'Arsip', day: '2026-12-31', photoUrl: 'foto-c', subdivision: 'DEKOR' },
+  ];
+  const result = resolveAttendanceNames(players, entries);
+  assert.deepEqual(result.map(row => row.name), ['Nama Baru', 'Nama Lama', 'Arsip']);
+  assert.deepEqual(result[0], { ...entries[0], name: 'Nama Baru' });
+  assert.equal(entries[0].name, 'Nama Lama');
+});
 
 test('tanggal berganti tepat tengah malam WIB, termasuk pergantian tahun', () => {
   assert.equal(dayKey(new Date('2026-12-31T16:59:59Z')), '2026-12-31');

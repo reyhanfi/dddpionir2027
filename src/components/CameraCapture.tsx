@@ -229,9 +229,9 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
 
       {/* State 1: Captured Photo Preview */}
       {photoUrl ? (
-        <div className={`relative overflow-hidden border-2 border-[var(--accent)] bg-[var(--hero-hill)] ${isSquare ? 'rounded-[20px] max-w-[320px] mx-auto aspect-square' : 'rounded-[14px]'}`}>
+        <div className={`relative overflow-hidden ${isSquare ? 'rounded-[24px] max-w-[360px] mx-auto aspect-square bg-black shadow-lg' : 'rounded-[14px] border border-[var(--line)] bg-black/5'}`}>
           <img src={photoUrl} alt="Preview Foto" className={isSquare ? 'w-full h-full object-cover' : 'w-full max-h-56 object-contain'} />
-          <div className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-[10px] font-semibold flex items-center gap-1 shadow-sm">
+          <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-md text-white text-[10px] font-semibold flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3" />
             Foto Siap
           </div>
@@ -240,34 +240,34 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
             onClick={onClear}
             title="Hapus & foto ulang"
             aria-label="Hapus foto"
-            className="absolute top-2 right-2 p-1.5 rounded-full bg-black/60 text-white hover:bg-[var(--crit)] cursor-pointer"
+            className="absolute top-3 right-3 p-1.5 rounded-full bg-black/50 backdrop-blur-md text-white hover:bg-black/75 cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       ) : cameraActive ? (
         /* State 2: Live Active Camera Viewfinder */
-        <div className={`overflow-hidden bg-black ${isSquare ? 'rounded-[20px] max-w-[320px] mx-auto' : 'rounded-[14px]'}`}>
-          <div className="relative">
+        <div className={`overflow-hidden bg-black ${isSquare ? 'relative rounded-[24px] max-w-[360px] mx-auto aspect-square shadow-lg' : 'rounded-[14px]'}`}>
+          <div className={isSquare ? 'relative w-full h-full' : 'relative'}>
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
-              className={`w-full object-cover bg-black ${isSquare ? 'aspect-square' : 'h-60'}`}
+              className={`w-full object-cover bg-black ${isSquare ? 'h-full' : 'h-60'}`}
               style={{ transform: facingMode === 'user' ? 'scaleX(-1)' : undefined }}
             />
-            <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-white text-[10px] font-semibold">
-              <span className="w-2 h-2 rounded-full bg-[var(--hero-sun)] animate-pulse" />
+            <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md text-white text-[10px] font-semibold">
+              <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
               Kamera Aktif
             </div>
-            <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5">
+            <div className="absolute top-3 right-3 flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={handleToggleFacing}
                 title="Ganti Kamera Depan/Belakang"
                 aria-label="Ganti kamera"
-                className="p-2 rounded-full bg-black/60 hover:bg-black/80 text-white backdrop-blur-sm cursor-pointer"
+                className="p-2 rounded-full bg-black/45 hover:bg-black/70 text-white backdrop-blur-md cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
@@ -276,23 +276,38 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 onClick={stopStream}
                 title="Tutup Kamera"
                 aria-label="Tutup kamera"
-                className="p-2 rounded-full bg-black/60 hover:bg-[var(--crit)] text-white backdrop-blur-sm cursor-pointer"
+                className="p-2 rounded-full bg-black/45 hover:bg-black/70 text-white backdrop-blur-md cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {isSquare && (
+              <div
+                className="absolute inset-x-0 bottom-0 pt-10 pb-4 flex items-center justify-center pointer-events-none"
+                style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.48) 0%, rgba(0,0,0,0) 100%)' }}
+              >
+                <button
+                  type="button"
+                  onClick={handleCaptureFrame}
+                  aria-label="Ambil Foto"
+                  className="pointer-events-auto w-14 h-14 rounded-full bg-white/95 border-4 border-white/40 shadow-lg active:scale-95 transition-transform cursor-pointer"
+                />
+              </div>
+            )}
           </div>
 
-          <div className="p-3 bg-black flex items-center justify-center">
-            <button
-              type="button"
-              onClick={handleCaptureFrame}
-              className="btn btn-primary"
-            >
-              <span className="w-3 h-3 rounded-full bg-[var(--accent-ink)]" />
-              Ambil Foto
-            </button>
-          </div>
+          {!isSquare && (
+            <div className="p-3 bg-black flex items-center justify-center">
+              <button
+                type="button"
+                onClick={handleCaptureFrame}
+                className="btn btn-primary"
+              >
+                <span className="w-3 h-3 rounded-full bg-[var(--accent-ink)]" />
+                Ambil Foto
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         /* State 3: Idle Capture Box */

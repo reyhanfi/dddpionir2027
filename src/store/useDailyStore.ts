@@ -102,9 +102,9 @@ export function useDailyStore() {
     subdivision = account.profile?.subdivision ?? subdivision;
     validateAttendance(name, subdivision, photoUrl, day);
     const profile = { ...player, name: name.trim(), subdivision };
-    const usedSlots = dailyPhotoCount(completions, profile.id, day);
-    validateDailyPhotoLimit(usedSlots);
-    const slot = usedSlots + 1;
+    const used = new Set(completions.filter(entry => entry.playerId === profile.id && entry.day === day).map(entry => entry.slot ?? 1));
+    validateDailyPhotoLimit(used.size);
+    const slot = [1, 2, 3].find(s => !used.has(s)) ?? 4;
     savingRef.current = true;
     setSaving(true);
     try {
@@ -126,10 +126,14 @@ export function useDailyStore() {
         const path = `${profile.id}/${day}${slot > 1 ? `-${slot}` : ''}.webp`;
         const uploaded = await supabase.storage.from('attendance-photos').upload(path, new Blob([bytes], { type: 'image/webp' }), { contentType: 'image/webp', upsert: false });
         // A previous successful upload can be reused if the final RPC had failed.
-        if (uploaded.error && !/already exists|duplicate/i.test(uploaded.error.message)) throw new Error('Foto gagal diunggah. Periksa koneksi dan setup attendance.sql, lalu coba lagi.');
+        if (uploaded.error && !/already exists|duplicate/i.test(uploaded.error.message)) {
+          throw new Error(`Foto gagal diunggah: ${uploaded.error.message}`);
+        }
         if (day !== dayKey()) throw new Error('Hari sudah berganti. Buka kembali absen hari ini.');
         const result = await supabase.rpc('submit_attendance', { p_player_id: profile.id, p_name: profile.name, p_subdivision: subdivision, p_day: day, p_photo_path: path });
-        if (result.error) throw new Error('Absen belum tersimpan ke server. Coba lagi; jika hari berganti, buka absen hari ini.');
+        if (result.error) {
+          throw new Error(`Absen belum tersimpan: ${result.error.message}`);
+        }
       } else {
         await saveLocalAttendance({ id: `${profile.id}-${day}-${slot}`, playerId: profile.id, day, slot, name: profile.name, subdivision, photoUrl });
       }

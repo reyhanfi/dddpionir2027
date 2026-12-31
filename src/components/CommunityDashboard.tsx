@@ -53,9 +53,11 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
       <div className="streak-panel">
         {daily.loading || (account.loading && !account.profile) ? <StreakSkeleton /> : <>
           <div className="streak-heading"><Flame size={20} /><span>Streak kamu</span></div>
+          <div className="streak-row">
           <div className="streak-number">{stats.current}<span>hari</span></div>
           <button
             className="daily-play"
+            data-done={done || undefined}
             disabled={daily.loading || account.loading || daily.saving || Boolean(daily.error)}
             onClick={() => {
               if (isSupabaseConfigured && !account.profile) { account.setShowAccount(true); return; }
@@ -74,6 +76,7 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
                   : 'Nyalakan streak'}
             {!done && <ArrowRight size={16} />}
           </button>
+          </div>
         </>}
       </div>
     </section>

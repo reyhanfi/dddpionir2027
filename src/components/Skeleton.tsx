@@ -4,7 +4,7 @@ function Loading({ label, children, className = '' }: { label: string; children:
   return <div role="status" aria-label={label} className={className}><span className="sr-only">{label}</span><div aria-hidden="true">{children}</div></div>;
 }
 export function StreakSkeleton() {
-  return <Loading label="Memuat progres streak" className="streak-skeleton"><div className="streak-heading"><span className="skeleton sk-streak-label" /></div><div className="streak-number skeleton sk-streak-value" /><div className="daily-play skeleton" /></Loading>;
+  return <Loading label="Memuat progres streak" className="streak-skeleton"><div className="streak-heading"><span className="skeleton sk-streak-label" /></div><div className="streak-row"><div className="streak-number skeleton sk-streak-value" /><div className="daily-play skeleton" /></div></Loading>;
 }
 export function RankingsSkeleton() {
   return <Loading label="Memuat peringkat" className="rankings-skeleton">{[0, 1, 2].map(i => <div className="sk-rank" key={i}><div className="skeleton sk-avatar" /><div className="skeleton sk-line" /><div className="skeleton sk-score" /></div>)}</Loading>;

@@ -1,16 +1,16 @@
 import { useModalMotion } from './useModalMotion';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Check, Flame, Camera, Images, X } from 'lucide-react';
 import { useDailyStore } from '../store/useDailyStore';
 import { useAccount } from '../store/AccountContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { HeroCarousel } from './HeroCarousel';
-import { CameraCapture } from './CameraCapture';
 import { AttendanceCatalog } from './AttendanceCatalog';
 import { StreakSkeleton } from './Skeleton';
 import { SUBDIVISIONS, SUBDIVISION_META } from '../utils/labels';
 import { Subdivision } from '../types';
 import { dayKey, streakStats, dailyPhotoCount, MAX_DAILY_PHOTOS } from '../utils/daily';
+import { compressImageFile } from '../utils/imageCompress';
 
 interface CommunityDashboardProps {
   onSeeAllPhotos?: () => void;
@@ -26,6 +26,7 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
   const [photo, setPhoto] = useState('');
   const [message, setMessage] = useState('');
   const [limitOpen, setLimitOpen] = useState(false);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
   const attendanceMotion = useModalMotion(() => setPlaying(false), { open: playing, blocked: daily.saving });
   const limitMotion = useModalMotion(() => setLimitOpen(false), { open: limitOpen });
 
@@ -43,7 +44,34 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
   }, []);
   useEffect(() => { setPhoto(''); setMessage(''); setPlaying(false); }, [today]);
 
+  const openCamera = () => {
+    setMessage('');
+    setPhoto('');
+    cameraInputRef.current?.click();
+  };
+
+  const handleCameraFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/') || file.size > 25 * 1024 * 1024) {
+      setMessage('Pilih gambar berukuran maksimal 25 MB.');
+      setPlaying(true);
+      return;
+    }
+    try {
+      const compressed = await compressImageFile(file, 960, 0.72, 'image/webp', true);
+      setPhoto(compressed);
+      setMessage('');
+      setPlaying(true);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : 'Gagal memproses file gambar.');
+      setPlaying(true);
+    }
+  };
+
   return <div className="community-dashboard">
+    <input ref={cameraInputRef} type="file" accept="image/*" capture="user" className="hidden" onChange={handleCameraFile} />
     <section className="hero-streak-layout" aria-label="Momen DDD dan streak harian">
       <section className="ddd-memories" aria-label="Galeri kenangan DDD">
         <HeroCarousel />
@@ -61,8 +89,7 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
             onClick={() => {
               if (isSupabaseConfigured && !account.profile) { account.setShowAccount(true); return; }
               if (done) { setLimitOpen(true); return; }
-              setMessage('');
-              setPlaying(true);
+              openCamera();
             }}
           >
             {done ? <Check size={17} /> : <Camera size={18} />}
@@ -138,10 +165,23 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
           </>
         )}
         <fieldset disabled={daily.saving} className="attendance-camera">
-          <CameraCapture label="Foto wajah" photoUrl={photo} onPhotoReady={setPhoto} onClear={() => setPhoto('')} preferredFacing="user" imageFormat="image/webp" aspectRatio="square" autoStart />
+          {photo ? (
+            <div className="attendance-preview">
+              <img src={photo} alt="Preview foto absen" />
+              <button type="button" className="btn btn-secondary attendance-retake" onClick={openCamera}>
+                <Camera size={15} />
+                Ambil ulang
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="daily-play attendance-open-camera" onClick={openCamera}>
+              <Camera size={18} />
+              Buka kamera
+            </button>
+          )}
         </fieldset>
         {message && <p className="game-message" role="alert">{message}</p>}
-        <button className="daily-play game-submit" disabled={daily.saving}>{daily.saving ? 'Menyimpan…' : 'Kirim foto'}<ArrowRight size={16} /></button>
+        <button className="daily-play game-submit" disabled={daily.saving || !photo}>{daily.saving ? 'Menyimpan…' : 'Kirim foto'}<ArrowRight size={16} /></button>
       </form>
     </dialog>}
 

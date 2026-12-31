@@ -34,6 +34,7 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
   const stats = streakStats(myDays, today);
   const todayPhotos = dailyPhotoCount(daily.completions, daily.player.id, today);
   const done = todayPhotos >= MAX_DAILY_PHOTOS;
+  const streakActive = todayPhotos > 0;
   const streaks = streakRanking(daily.players, daily.completions, start, today);
 
   useEffect(() => {
@@ -52,7 +53,7 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
       </section>
       <div className="streak-panel">
         {daily.loading || (account.loading && !account.profile) ? <StreakSkeleton /> : <>
-          <div className="streak-heading"><Flame size={20} /><span>Streak kamu</span></div>
+          <div className="streak-heading"><Flame size={20} fill={streakActive ? 'currentColor' : '#fff'} /><span>Streak kamu</span></div>
           <div className="streak-row">
           <div className="streak-number">{stats.current}<span>hari</span></div>
           <button
@@ -69,11 +70,13 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
             {done ? <Check size={17} /> : <Camera size={18} />}
             {daily.loading || account.loading
               ? 'Memuat…'
-              : done
-                ? 'Sudah absen'
-                : isSupabaseConfigured && !account.user
-                  ? 'Masuk untuk absen'
-                  : 'Nyalakan streak'}
+              : isSupabaseConfigured && !account.user
+                ? 'Masuk untuk absen'
+                : done
+                  ? 'Limit tercapai'
+                  : streakActive
+                    ? 'Ambil foto'
+                    : 'Nyalakan streak'}
             {!done && <ArrowRight size={16} />}
           </button>
           </div>

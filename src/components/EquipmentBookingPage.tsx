@@ -5,7 +5,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
-  Calendar,
   CalendarRange,
   ChevronLeft,
   ChevronRight,
@@ -17,7 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppStore } from '../store/useAppStore';
-import { Equipment, EquipmentBooking, EquipmentLoan } from '../types';
+import { Equipment, EquipmentBooking } from '../types';
 import { formatDateTimeId } from '../utils/labels';
 import { EquipmentCategoryIcon } from './DomainIcons';
 import { Select } from './Select';
@@ -29,7 +28,7 @@ interface EquipmentBookingPageProps {
   onBack: () => void;
 }
 
-const DAYS_IN_VIEW = 7;
+const WEEKDAYS = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
 function startOfDay(date: Date): Date {
   const d = new Date(date);
@@ -37,10 +36,17 @@ function startOfDay(date: Date): Date {
   return d;
 }
 
-function addDays(date: Date, days: number): Date {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
+function startOfMonth(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), 1);
+}
+
+function addMonths(date: Date, delta: number): Date {
+  return new Date(date.getFullYear(), date.getMonth() + delta, 1);
+}
+
+function dateKey(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
 function parseDateSafe(str: string): Date {
@@ -56,27 +62,16 @@ function toDateTimeLocal(date: Date, hours: number, minutes = 0): string {
   )}:${pad(d.getMinutes())}`;
 }
 
-function formatDayShort(date: Date): string {
-  return date.toLocaleDateString('id-ID', { weekday: 'short' }).replace('.', '');
+function formatMonthLabel(date: Date): string {
+  return date.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
 }
 
-function formatRangeLabel(start: Date, endInclusive: Date): string {
-  const sameMonth = start.getMonth() === endInclusive.getMonth();
-  if (sameMonth) {
-    return `${start.getDate()} – ${endInclusive.toLocaleDateString('id-ID', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric',
-    })}`;
-  }
-  return `${start.toLocaleDateString('id-ID', {
+function formatSelectedDateLabel(date: Date): string {
+  return date.toLocaleDateString('id-ID', {
+    weekday: 'long',
     day: 'numeric',
-    month: 'short',
-  })} – ${endInclusive.toLocaleDateString('id-ID', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  })}`;
+    month: 'long',
+  });
 }
 
 function formatTimeOnly(str: string): string {
@@ -85,176 +80,169 @@ function formatTimeOnly(str: string): string {
   return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
 }
 
-interface TimelineBar {
-  id: string;
-  type: 'BOOKING' | 'LOAN';
-  label: string;
-  subLabel: string;
-  leftPct: number;
-  widthPct: number;
-  lane: number;
-  booking?: EquipmentBooking;
-  loan?: EquipmentLoan;
+function overlapsDay(startStr: string, endStr: string, dayStartMs: number, dayEndMs: number): boolean {
+  const s = parseDateSafe(startStr).getTime();
+  const e = parseDateSafe(endStr).getTime();
+  if (Number.isNaN(s) || Number.isNaN(e)) return false;
+  return e > dayStartMs && s < dayEndMs;
 }
 
-const BAR_TONES = ['tl-bar-0', 'tl-bar-1', 'tl-bar-2', 'tl-bar-3'];
+interface DayEvent {
+  id: string;
+  type: 'BOOKING' | 'LOAN';
+  equipmentId: string;
+  title: string;
+  person: string;
+  startAt: string;
+  endAt: string;
+  booking?: EquipmentBooking;
+}
 
 export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
   store,
   preselectEquipmentId,
   onBack,
 }) => {
-  const calendarContainer = useRef<HTMLDivElement>(null);
-  const [daysInView, setDaysInView] = useState(DAYS_IN_VIEW);
-  useEffect(() => {
-    const container = calendarContainer.current;
-    if (!container) return;
-    const measure = () => {
-      const equipmentWidth = window.matchMedia('(min-width: 640px)').matches ? 176 : 144;
-      const availableWidth = container.clientWidth - equipmentWidth - 2;
-      setDaysInView(Math.max(1, Math.min(DAYS_IN_VIEW, Math.floor(availableWidth / 64))));
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(container);
-    return () => observer.disconnect();
-  }, []);
-  const dayColumns = { gridTemplateColumns: `repeat(${daysInView}, minmax(0, 1fr))` };
   const today = useMemo(() => startOfDay(new Date()), []);
-  const [windowStart, setWindowStart] = useState<Date>(today);
+  const todayKey = useMemo(() => dateKey(today), [today]);
+
+  const [viewMonth, setViewMonth] = useState<Date>(() => startOfMonth(today));
+  const [selectedDate, setSelectedDate] = useState<Date>(today);
   const [equipmentQuery, setEquipmentQuery] = useState('');
   const [ownerFilter, setOwnerFilter] = useState('ALL');
+
   const appliedPreselection = useRef<string | null>(null);
   useEffect(() => {
     if (!preselectEquipmentId || appliedPreselection.current === preselectEquipmentId) return;
     const item = store.equipment.find(eq => eq.id === preselectEquipmentId);
-    if (item) { setEquipmentQuery(item.name); appliedPreselection.current = item.id; }
+    if (item) {
+      setEquipmentQuery(item.name);
+      appliedPreselection.current = item.id;
+    }
   }, [preselectEquipmentId, store.equipment]);
+
   const [bookingModalSeed, setBookingModalSeed] = useState<{
     equipmentId?: string;
     date?: Date;
   } | null>(null);
   const [selectedBooking, setSelectedBooking] = useState<EquipmentBooking | null>(null);
 
-  const days = useMemo(
-    () => Array.from({ length: daysInView }, (_, i) => addDays(windowStart, i)),
-    [windowStart, daysInView]
-  );
-
-  const windowStartMs = windowStart.getTime();
-  const windowEndMs = addDays(windowStart, daysInView).getTime();
-  const windowDurationMs = windowEndMs - windowStartMs;
-
   const ownerOptions = useMemo(() => equipmentOwnerOptions(store.equipment), [store.equipment]);
-  const visibleEquipment = useMemo(() => filterEquipment(store.equipment, equipmentQuery, ownerFilter), [store.equipment, equipmentQuery, ownerFilter]);
-  const visibleEquipmentIds = useMemo(() => new Set(visibleEquipment.map(eq => eq.id)), [visibleEquipment]);
-  const resetFilters = () => { setEquipmentQuery(''); setOwnerFilter('ALL'); };
+  const visibleEquipment = useMemo(
+    () => filterEquipment(store.equipment, equipmentQuery, ownerFilter),
+    [store.equipment, equipmentQuery, ownerFilter]
+  );
+  const visibleEquipmentIds = useMemo(
+    () => new Set(visibleEquipment.map(eq => eq.id)),
+    [visibleEquipment]
+  );
+  const equipmentById = useMemo(
+    () => new Map(store.equipment.map(eq => [eq.id, eq])),
+    [store.equipment]
+  );
+  const hasActiveFilter = Boolean(equipmentQuery.trim()) || ownerFilter !== 'ALL';
+  const resetFilters = () => {
+    setEquipmentQuery('');
+    setOwnerFilter('ALL');
+  };
 
-  // Compute timeline bars & vertical lane stacking per equipment
-  const barsByEquipment = useMemo(() => {
-    const map = new Map<string, { bars: TimelineBar[]; laneCount: number }>();
+  // Build full-month grid (Monday–Sunday)
+  const monthCells = useMemo(() => {
+    const year = viewMonth.getFullYear();
+    const month = viewMonth.getMonth();
+    const firstDay = new Date(year, month, 1);
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const leadingBlanks = (firstDay.getDay() + 6) % 7; // Monday = 0
+    const totalCells = Math.ceil((leadingBlanks + daysInMonth) / 7) * 7;
 
-    for (const eq of visibleEquipment) {
-      const rawEvents: {
-        id: string;
-        type: 'BOOKING' | 'LOAN';
-        startMs: number;
-        endMs: number;
-        label: string;
-        subLabel: string;
-        booking?: EquipmentBooking;
-        loan?: EquipmentLoan;
-      }[] = [];
+    return Array.from({ length: totalCells }, (_, idx) => {
+      const dayNumber = idx - leadingBlanks + 1;
+      if (dayNumber < 1 || dayNumber > daysInMonth) return null;
+      return new Date(year, month, dayNumber);
+    });
+  }, [viewMonth]);
 
-      // Bookings for this equipment overlapping the visible date window
+  // Map dayKey -> events overlapping that day
+  const eventsByDay = useMemo(() => {
+    const map = new Map<string, DayEvent[]>();
+    const DAY_MS = 24 * 60 * 60 * 1000;
+
+    for (const day of monthCells) {
+      if (!day) continue;
+      const dayStartMs = day.getTime();
+      const dayEndMs = dayStartMs + DAY_MS;
+      const events: DayEvent[] = [];
+
       for (const bk of store.bookings) {
-        if (bk.equipmentId !== eq.id) continue;
-        const s = parseDateSafe(bk.startAt).getTime();
-        const e = parseDateSafe(bk.endAt).getTime();
-        if (Number.isNaN(s) || Number.isNaN(e)) continue;
-        if (e <= windowStartMs || s >= windowEndMs) continue;
-        rawEvents.push({
-          id: bk.id,
+        if (!visibleEquipmentIds.has(bk.equipmentId)) continue;
+        if (!overlapsDay(bk.startAt, bk.endAt, dayStartMs, dayEndMs)) continue;
+        events.push({
+          id: `bk-${bk.id}`,
           type: 'BOOKING',
-          startMs: s,
-          endMs: Math.max(e, s + 60 * 60 * 1000),
-          label: bk.bookerName,
-          subLabel: bk.purpose,
+          equipmentId: bk.equipmentId,
+          title: bk.purpose,
+          person: bk.bookerName,
+          startAt: bk.startAt,
+          endAt: bk.endAt,
           booking: bk,
         });
       }
 
-      // Active loans shown as amber bars so nobody double-books gear currently out
       for (const ln of store.loans) {
-        if (ln.equipmentId !== eq.id || ln.status !== 'BORROWED') continue;
-        const s = parseDateSafe(ln.pickedUpAt).getTime();
-        const e = parseDateSafe(ln.dueReturnAt).getTime();
-        if (Number.isNaN(s) || Number.isNaN(e)) continue;
-        if (e <= windowStartMs || s >= windowEndMs) continue;
-        rawEvents.push({
-          id: ln.id,
+        if (ln.status !== 'BORROWED' || !visibleEquipmentIds.has(ln.equipmentId)) continue;
+        if (!overlapsDay(ln.pickedUpAt, ln.dueReturnAt, dayStartMs, dayEndMs)) continue;
+        events.push({
+          id: `ln-${ln.id}`,
           type: 'LOAN',
-          startMs: s,
-          endMs: Math.max(e, s + 2 * 60 * 60 * 1000),
-          label: `Dipinjam · ${ln.borrowerName}`,
-          subLabel: 'Sedang dipakai',
-          loan: ln,
+          equipmentId: ln.equipmentId,
+          title: 'Sedang dipinjam',
+          person: ln.borrowerName,
+          startAt: ln.pickedUpAt,
+          endAt: ln.dueReturnAt,
         });
       }
 
-      rawEvents.sort((a, b) => a.startMs - b.startMs);
-
-      const laneEnds: number[] = [];
-      const bars: TimelineBar[] = rawEvents.map((ev) => {
-        const clampedStart = Math.max(ev.startMs, windowStartMs);
-        const clampedEnd = Math.min(ev.endMs, windowEndMs);
-        const leftPct = ((clampedStart - windowStartMs) / windowDurationMs) * 100;
-        const rawWidthPct = ((clampedEnd - clampedStart) / windowDurationMs) * 100;
-        const widthPct = Math.max(rawWidthPct, 4.5);
-
-        let lane = laneEnds.findIndex((endMs) => endMs <= clampedStart);
-        if (lane === -1) {
-          lane = laneEnds.length;
-          laneEnds.push(clampedEnd);
-        } else {
-          laneEnds[lane] = clampedEnd;
-        }
-
-        return {
-          id: ev.id,
-          type: ev.type,
-          label: ev.label,
-          subLabel: ev.subLabel,
-          leftPct: Math.min(leftPct, 100 - widthPct),
-          widthPct,
-          lane,
-          booking: ev.booking,
-          loan: ev.loan,
-        };
-      });
-
-      map.set(eq.id, { bars, laneCount: Math.max(1, laneEnds.length) });
+      if (events.length > 0) {
+        events.sort((a, b) => a.startAt.localeCompare(b.startAt));
+        map.set(dateKey(day), events);
+      }
     }
-
     return map;
-  }, [visibleEquipment, store.bookings, store.loans, windowStartMs, windowEndMs, windowDurationMs]);
+  }, [monthCells, store.bookings, store.loans, visibleEquipmentIds]);
 
-  // Bookings overlapping this visible date window for the quick mobile list below
-  const windowBookings = useMemo(() => {
-    return store.bookings
-      .filter((bk) => {
-        if (!visibleEquipmentIds.has(bk.equipmentId)) return false;
-        const s = parseDateSafe(bk.startAt).getTime();
-        const e = parseDateSafe(bk.endAt).getTime();
-        return e > windowStartMs && s < windowEndMs;
-      })
-      .sort((a, b) => a.startAt.localeCompare(b.startAt));
-  }, [store.bookings, visibleEquipmentIds, windowStartMs, windowEndMs]);
+  const selectedKey = dateKey(selectedDate);
+  const selectedEvents = eventsByDay.get(selectedKey) ?? [];
+  const isCurrentMonth =
+    viewMonth.getFullYear() === today.getFullYear() &&
+    viewMonth.getMonth() === today.getMonth();
 
-  const isCurrentTodayWindow = windowStart.getTime() === today.getTime();
+  const shiftMonth = (delta: number) => {
+    const nextMonth = addMonths(viewMonth, delta);
+    setViewMonth(nextMonth);
+    if (
+      nextMonth.getFullYear() === today.getFullYear() &&
+      nextMonth.getMonth() === today.getMonth()
+    ) {
+      setSelectedDate(today);
+    } else {
+      setSelectedDate(nextMonth);
+    }
+  };
+
+  const goToday = () => {
+    setViewMonth(startOfMonth(today));
+    setSelectedDate(today);
+  };
+
+  const openBookingForDate = (date: Date) => {
+    setBookingModalSeed({
+      equipmentId: visibleEquipment[0]?.id ?? store.equipment[0]?.id,
+      date,
+    });
+  };
 
   return (
-    <div ref={calendarContainer} key="equipment-booking" className="space-y-4">
+    <div key="equipment-booking" className="space-y-4">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2">
         <button onClick={onBack} className="btn btn-secondary">
@@ -263,13 +251,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
         </button>
 
         <button
-          onClick={() =>
-            setBookingModalSeed({
-              equipmentId:
-                visibleEquipment[0]?.id,
-              date: today,
-            })
-          }
+          onClick={() => openBookingForDate(selectedDate)}
           disabled={store.equipment.length === 0}
           className="btn btn-primary"
         >
@@ -278,72 +260,38 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
         </button>
       </div>
 
-      {/* Header + Filter Dropdown */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-3 min-w-0">
-          <span className="tile tile-lg tone-green">
-            <CalendarRange className="w-5 h-5" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-tight">
-              Booking Alat
-            </h2>
-            <div className="flex items-center gap-3 text-[11px] font-semibold text-[var(--ink-3)] mt-1">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full tl-bar-0" />
-                Booking
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full tl-loan" />
-                Dipinjam
-              </span>
-            </div>
+      {/* Compact Filter Row */}
+      {store.equipment.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_180px] gap-2">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[var(--ink-3)] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="search"
+              placeholder="Cari alat..."
+              value={equipmentQuery}
+              onChange={(e) => setEquipmentQuery(e.target.value)}
+              className="input input-icon input-clear"
+            />
+            {equipmentQuery && (
+              <button
+                type="button"
+                onClick={() => setEquipmentQuery('')}
+                aria-label="Hapus pencarian"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-[var(--ink-3)] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
+          <Select
+            value={ownerFilter}
+            onChange={setOwnerFilter}
+            ariaLabel="Filter pemilik alat"
+            options={[{ value: 'ALL', label: 'Semua pemilik' }, ...ownerOptions]}
+          />
         </div>
+      )}
 
-      </div>
-
-      {store.equipment.length > 0 && <section className="booking-equipment-picker" aria-label="Cari dan pilih alat">
-        <div className="booking-equipment-filters">
-          <label className="booking-equipment-search"><span>Cari barang</span><div><Search size={18} aria-hidden="true" /><input type="search" placeholder="Cari nama barang…" value={equipmentQuery} onChange={event => setEquipmentQuery(event.target.value)} /></div></label>
-          <div className="booking-owner-filter"><span id="booking-owner-label">Pemilik</span><Select value={ownerFilter} onChange={setOwnerFilter} ariaLabel="Filter pemilik alat" options={[{ value: 'ALL', label: 'Semua pemilik' }, ...ownerOptions]} /></div>
-        </div>
-        {(equipmentQuery || ownerFilter !== 'ALL') && <div className="booking-equipment-summary"><button type="button" onClick={resetFilters}>Reset filter</button></div>}
-      </section>}
-
-      {/* Date Range Navigator */}
-      <div className="card-flat p-2.5 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1">
-          <button
-            onClick={() => setWindowStart((d) => addDays(d, -daysInView))}
-            aria-label="Rentang sebelumnya"
-            className="icon-btn sm ghost"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
-          <button
-            onClick={() => setWindowStart((d) => addDays(d, daysInView))}
-            aria-label="Rentang berikutnya"
-            className="icon-btn sm ghost"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        </div>
-
-        <p className="text-[13px] font-semibold text-[var(--ink)] tabular-nums">
-          {formatRangeLabel(days[0], days[days.length - 1])}
-        </p>
-
-        <button
-          onClick={() => setWindowStart(today)}
-          disabled={isCurrentTodayWindow}
-          className={`btn btn-sm ${isCurrentTodayWindow ? 'btn-ghost' : 'btn-soft'}`}
-        >
-          Hari Ini
-        </button>
-      </div>
-
-      {/* Empty Equipment Guard */}
       {store.equipment.length === 0 ? (
         <div className="card-flat px-5 py-9 text-center space-y-2">
           <span className="tile tile-lg tone-neutral mx-auto">
@@ -352,164 +300,148 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
           <p className="text-[14px] font-semibold text-[var(--ink)]">Belum ada alat terdaftar</p>
         </div>
       ) : visibleEquipment.length === 0 ? (
-        <div className="catalog-empty"><Search size={24} /><strong>Barang tidak ditemukan</strong><button type="button" className="btn btn-secondary" onClick={resetFilters}>Tampilkan semua alat</button></div>
+        <div className="card-flat px-5 py-8 text-center space-y-3">
+          <p className="text-[13px] font-semibold text-[var(--ink-2)]">Barang tidak ditemukan</p>
+          {hasActiveFilter && (
+            <button type="button" className="btn btn-secondary btn-sm" onClick={resetFilters}>
+              Reset filter
+            </button>
+          )}
+        </div>
       ) : (
         <>
-          {/* CALENDAR TIMELINE GRID */}
-          <div className="card-flat overflow-hidden">
-            <div className="booking-calendar-viewport">
-              <div className="min-w-0">
-                {/* Timeline Header Row */}
-                <div className="flex border-b border-[var(--line)] bg-[var(--surface-2)]">
-                  <div className="w-36 sm:w-44 shrink-0 sticky left-0 z-20 bg-[var(--surface-2)] border-r border-[var(--line)] px-3.5 py-3 flex items-center">
-                    <span className="section-label">Alat</span>
-                  </div>
-                  <div className="flex-1 min-w-0 grid" style={dayColumns}>
-                    {days.map((day) => {
-                      const isToday = day.getTime() === today.getTime();
-                      const isWeekend = day.getDay() === 0 || day.getDay() === 6;
-                      return (
-                        <div
-                          key={day.toISOString()}
-                          className={`py-2.5 text-center border-r last:border-r-0 border-[var(--line)] ${
-                            isToday ? 'tl-today-head' : isWeekend ? 'bg-[var(--surface-3)]/60' : ''
-                          }`}
-                        >
-                          <p
-                            className={`text-[10px] font-semibold uppercase tracking-wider ${
-                              isToday ? 'text-[var(--accent-text)]' : 'text-[var(--ink-3)]'
-                            }`}
-                          >
-                            {formatDayShort(day)}
-                          </p>
-                          <div className="mt-1 flex justify-center">
-                            <span
-                              className={`w-7 h-7 rounded-full text-[12px] font-semibold flex items-center justify-center ${
-                                isToday ? 'tl-today-pill' : 'text-[var(--ink)]'
-                              }`}
-                            >
-                              {day.getDate()}
-                            </span>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
+          {/* FULL MONTH CALENDAR */}
+          <section className="month-cal-card" aria-label="Kalender booking bulanan">
+            <div className="month-cal-head">
+              <button
+                type="button"
+                onClick={() => shiftMonth(-1)}
+                aria-label="Bulan sebelumnya"
+                className="icon-btn sm ghost"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
 
-                {/* Equipment Timeline Rows */}
-                <div className="divide-y divide-[var(--line)]">
-                  {visibleEquipment.map((eq, eqIdx) => {
-                    const rowInfo = barsByEquipment.get(eq.id) ?? { bars: [], laneCount: 1 };
-                    const rowHeightPx = Math.max(58, rowInfo.laneCount * 36 + 18);
-                    const barTone = BAR_TONES[eqIdx % BAR_TONES.length];
-
-                    return (
-                      <div key={eq.id} className="flex">
-                        {/* Sticky Left Equipment Name */}
-                        <button type="button" onClick={() => setBookingModalSeed({ equipmentId: eq.id, date: windowStart })} aria-label={`Pilih ${eq.name} untuk booking`} className="booking-equipment-item w-36 sm:w-44 shrink-0 sticky left-0 z-10 bg-[var(--card)] border-r border-[var(--line)] px-3 py-2.5 flex items-center gap-2.5 text-left">
-                          <span className="tile tile-sm tone-neutral">
-                            <EquipmentCategoryIcon cat={eq.category} className="w-3.5 h-3.5" />
-                          </span>
-                          <div className="min-w-0">
-                            <p className="text-[12px] font-semibold text-[var(--ink)] truncate">
-                              {eq.name}
-                            </p>
-                            <p className="text-[10px] text-[var(--ink-3)] truncate mt-0.5">
-                              {eq.ownerName}
-                            </p>
-                          </div>
-                        </button>
-
-                        {/* Visible Date Track */}
-                        <div
-                          className="flex-1 min-w-0 relative grid"
-                          style={{ ...dayColumns, minHeight: `${rowHeightPx}px` }}
-                        >
-                          {/* Clickable Day Cells (Tap empty cell to book on that date!) */}
-                          {days.map((day) => {
-                            const isToday = day.getTime() === today.getTime();
-                            return (
-                              <button
-                                key={day.toISOString()}
-                                type="button"
-                                onClick={() =>
-                                  setBookingModalSeed({ equipmentId: eq.id, date: day })
-                                }
-                                title={`Booking ${eq.name} pada ${day.toLocaleDateString('id-ID')}`}
-                                aria-label={`Booking ${eq.name} pada ${day.toLocaleDateString('id-ID')}`}
-                                className={`h-full border-r last:border-r-0 border-[var(--line)] transition-colors hover:bg-[var(--accent-bg)] cursor-pointer ${
-                                  isToday ? 'tl-today-cell' : ''
-                                }`}
-                              />
-                            );
-                          })}
-
-                          {/* Overlay Timeline Bars */}
-                          {rowInfo.bars.map((bar) => (
-                            <button
-                              key={bar.id}
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (bar.booking) setSelectedBooking(bar.booking);
-                              }}
-                              style={{
-                                left: `calc(${bar.leftPct}% + 3px)`,
-                                width: `calc(${bar.widthPct}% - 6px)`,
-                                top: `${9 + bar.lane * 36}px`,
-                              }}
-                              className={`absolute h-[30px] rounded-[10px] px-2.5 flex items-center gap-1.5 text-left shadow-sm transition-all overflow-hidden z-[5] ${
-                                bar.type === 'LOAN'
-                                  ? 'tl-loan cursor-default'
-                                  : `${barTone} cursor-pointer active:scale-[0.99]`
-                              }`}
-                            >
-                              <span className="text-[11px] font-semibold truncate">
-                                {bar.label}
-                              </span>
-                              <span className="text-[10px] opacity-85 truncate hidden sm:inline">
-                                · {bar.subLabel}
-                              </span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+              <div className="month-cal-title">
+                <h2>{formatMonthLabel(viewMonth)}</h2>
+                {!isCurrentMonth && (
+                  <button type="button" onClick={goToday} className="month-cal-today-btn">
+                    Hari ini
+                  </button>
+                )}
               </div>
+
+              <button
+                type="button"
+                onClick={() => shiftMonth(1)}
+                aria-label="Bulan berikutnya"
+                className="icon-btn sm ghost"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
             </div>
-          </div>
 
-          {/* COMPACT SCHEDULE LIST FOR THIS WEEK */}
-          <div className="space-y-2.5">
-            <h3 className="section-label px-1">
-              Jadwal
-            </h3>
+            <div className="month-cal-weekdays" aria-hidden="true">
+              {WEEKDAYS.map((wd) => (
+                <span key={wd}>{wd}</span>
+              ))}
+            </div>
 
-            {windowBookings.length === 0 ? (
-              <div className="card-flat px-5 py-7 text-center">
+            <div className="month-cal-grid" role="grid" aria-label={formatMonthLabel(viewMonth)}>
+              {monthCells.map((day, idx) => {
+                if (!day) {
+                  return <div key={`blank-${idx}`} className="month-cal-cell is-empty" aria-hidden="true" />;
+                }
+                const key = dateKey(day);
+                const dayEvents = eventsByDay.get(key) ?? [];
+                const isToday = key === todayKey;
+                const isSelected = key === selectedKey;
+                const hasBooking = dayEvents.some((ev) => ev.type === 'BOOKING');
+                const hasLoan = dayEvents.some((ev) => ev.type === 'LOAN');
+
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setSelectedDate(day)}
+                    aria-pressed={isSelected}
+                    aria-label={`${day.toLocaleDateString('id-ID', {
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}${dayEvents.length ? `, ${dayEvents.length} jadwal` : ''}`}
+                    className={`month-cal-cell${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
+                  >
+                    <span className="month-cal-num">{day.getDate()}</span>
+
+                    {/* Mobile dots */}
+                    {(hasBooking || hasLoan) && (
+                      <span className="month-cal-dots" aria-hidden="true">
+                        {hasBooking && <i className="is-booking" />}
+                        {hasLoan && <i className="is-loan" />}
+                      </span>
+                    )}
+
+                    {/* Desktop compact labels */}
+                    {dayEvents.length > 0 && (
+                      <span className="month-cal-chips" aria-hidden="true">
+                        {dayEvents.slice(0, 2).map((ev) => {
+                          const eq = equipmentById.get(ev.equipmentId);
+                          return (
+                            <span
+                              key={ev.id}
+                              className={`month-cal-chip${ev.type === 'LOAN' ? ' is-loan' : ''}`}
+                            >
+                              {eq?.name ?? ev.person}
+                            </span>
+                          );
+                        })}
+                        {dayEvents.length > 2 && (
+                          <span className="month-cal-more">+{dayEvents.length - 2}</span>
+                        )}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* SELECTED DAY SCHEDULE */}
+          <section className="space-y-2.5" aria-label="Jadwal tanggal terpilih">
+            <div className="flex items-center justify-between gap-2 px-0.5">
+              <h3 className="text-[14px] font-semibold text-[var(--ink)] capitalize">
+                {formatSelectedDateLabel(selectedDate)}
+              </h3>
+              <button
+                type="button"
+                onClick={() => openBookingForDate(selectedDate)}
+                className="btn btn-soft btn-sm"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Booking
+              </button>
+            </div>
+
+            {selectedEvents.length === 0 ? (
+              <div className="card-flat px-5 py-6 text-center">
                 <p className="text-[12px] font-semibold text-[var(--ink-3)]">
-                  Belum ada booking di rentang tanggal ini
+                  Kosong
                 </p>
               </div>
             ) : (
-              <div className="grid gap-2 lg:grid-cols-2 stagger">
-                {windowBookings.map((bk) => {
-                  const eq = store.equipment.find((e) => e.id === bk.equipmentId);
-                  return (
-                    <button
-                      key={bk.id}
-                      onClick={() => setSelectedBooking(bk)}
-                      className="card-modern w-full p-3.5 flex items-center justify-between gap-3 text-left group active:scale-[0.99] tone-green"
-                    >
+              <div className="grid gap-2 lg:grid-cols-2">
+                {selectedEvents.map((ev) => {
+                  const eq = equipmentById.get(ev.equipmentId);
+                  const isLoan = ev.type === 'LOAN';
+                  const content = (
+                    <>
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="tile">
                           {eq ? (
                             <EquipmentCategoryIcon cat={eq.category} className="w-4 h-4" />
                           ) : (
-                            <Calendar className="w-4 h-4" />
+                            <CalendarRange className="w-4 h-4" />
                           )}
                         </span>
                         <div className="min-w-0">
@@ -519,28 +451,47 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
                           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[var(--ink-3)] mt-0.5">
                             <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink-2)]">
                               <UserIcon className="w-3 h-3 text-[var(--ink-3)]" />
-                              {bk.bookerName}
+                              {ev.person}
                             </span>
-                            <span className="truncate">{bk.purpose}</span>
+                            <span className="truncate">{ev.title}</span>
                           </div>
                         </div>
                       </div>
 
                       <div className="text-right shrink-0">
-                        <span className="tag" data-tone="info">
+                        <span className="tag" data-tone={isLoan ? 'warn' : 'info'}>
                           <Clock className="w-3 h-3" />
-                          {formatDateTimeId(bk.startAt)}
+                          {isLoan ? 'Dipinjam' : `${formatTimeOnly(ev.startAt)}–${formatTimeOnly(ev.endAt)}`}
                         </span>
-                        <p className="text-[10px] text-[var(--ink-3)] font-semibold mt-1">
-                          s/d {formatDateTimeId(bk.endAt)}
-                        </p>
                       </div>
-                    </button>
+                    </>
+                  );
+
+                  if (ev.booking) {
+                    return (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        onClick={() => setSelectedBooking(ev.booking!)}
+                        className="card-modern w-full p-3.5 flex items-center justify-between gap-3 text-left group active:scale-[0.99] tone-green"
+                      >
+                        {content}
+                      </button>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={ev.id}
+                      className="card-flat w-full p-3.5 flex items-center justify-between gap-3 text-left tone-amber"
+                    >
+                      {content}
+                    </div>
                   );
                 })}
               </div>
             )}
-          </div>
+          </section>
         </>
       )}
 
@@ -558,7 +509,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
       {selectedBooking && (
         <BookingDetailModal
           booking={selectedBooking}
-          equipment={store.equipment.find((e) => e.id === selectedBooking.equipmentId)}
+          equipment={equipmentById.get(selectedBooking.equipmentId)}
           onDelete={async () => {
             await store.deleteBooking(selectedBooking.id);
           }}
@@ -591,7 +542,6 @@ const CreateBookingModal: React.FC<{
   const endMs = parseDateSafe(endAt).getTime();
   const invalidRange = !Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs <= startMs;
 
-  // Detect schedule conflicts with existing bookings OR active loans
   const conflictInfo = useMemo(() => {
     if (!equipmentId || Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) {
       return null;
@@ -766,61 +716,72 @@ const BookingDetailModal: React.FC<{
   const [confirmCancellation, setConfirmCancellation] = useState(false);
   const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss);
   return (
-  <dialog {...dialogProps} className="animated-modal modal-shell modal-shell-narrow" aria-label="Detail booking">
-    <div className="modal-sheet narrow">
-      <div className="modal-head">
-        <div className="min-w-0">
-          <h3 className="text-[15px] font-semibold text-[var(--ink)] truncate">
-            {equipment?.name ?? 'Alat'}
-          </h3>
-          <p className="text-[12px] text-[var(--ink-3)] truncate">{equipment?.ownerName ?? '-'}</p>
-        </div>
-        <button onClick={onClose} aria-label="Tutup" className="modal-x">
-          <X className="w-5 h-5" />
-        </button>
-      </div>
-
-      <div className="modal-body">
-        <div className="grid grid-cols-2 gap-2 text-[12px]">
-          <div className="info-box">
-            <p className="info-label">Pemesan</p>
-            <p className="font-semibold text-[var(--ink)] mt-0.5">{booking.bookerName}</p>
+    <dialog {...dialogProps} className="animated-modal modal-shell modal-shell-narrow" aria-label="Detail booking">
+      <div className="modal-sheet narrow">
+        <div className="modal-head">
+          <div className="min-w-0">
+            <h3 className="text-[15px] font-semibold text-[var(--ink)] truncate">
+              {equipment?.name ?? 'Alat'}
+            </h3>
+            <p className="text-[12px] text-[var(--ink-3)] truncate">{equipment?.ownerName ?? '-'}</p>
           </div>
-          <div className="info-box">
-            <p className="info-label">Keperluan</p>
-            <p className="font-semibold text-[var(--ink)] mt-0.5">{booking.purpose}</p>
-          </div>
-          <div className="info-box">
-            <p className="info-label">Mulai</p>
-            <p className="font-semibold text-[var(--ink)] mt-0.5">
-              {formatDateTimeId(booking.startAt)}
-            </p>
-          </div>
-          <div className="info-box">
-            <p className="info-label">Selesai</p>
-            <p className="font-semibold text-[var(--ink)] mt-0.5">
-              {formatDateTimeId(booking.endAt)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex items-center justify-between gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => setConfirmCancellation(true)}
-            className="btn btn-danger-soft"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-            Batalkan
-          </button>
-
-          <button type="button" onClick={onClose} className="btn btn-primary">
-            Tutup
+          <button onClick={onClose} aria-label="Tutup" className="modal-x">
+            <X className="w-5 h-5" />
           </button>
         </div>
+
+        <div className="modal-body">
+          <div className="grid grid-cols-2 gap-2 text-[12px]">
+            <div className="info-box">
+              <p className="info-label">Pemesan</p>
+              <p className="font-semibold text-[var(--ink)] mt-0.5">{booking.bookerName}</p>
+            </div>
+            <div className="info-box">
+              <p className="info-label">Keperluan</p>
+              <p className="font-semibold text-[var(--ink)] mt-0.5">{booking.purpose}</p>
+            </div>
+            <div className="info-box">
+              <p className="info-label">Mulai</p>
+              <p className="font-semibold text-[var(--ink)] mt-0.5">
+                {formatDateTimeId(booking.startAt)}
+              </p>
+            </div>
+            <div className="info-box">
+              <p className="info-label">Selesai</p>
+              <p className="font-semibold text-[var(--ink)] mt-0.5">
+                {formatDateTimeId(booking.endAt)}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setConfirmCancellation(true)}
+              className="btn btn-danger-soft"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Batalkan
+            </button>
+
+            <button type="button" onClick={onClose} className="btn btn-primary">
+              Tutup
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
-    {confirmCancellation && <ConfirmDialog title="Batalkan booking?" message={`Booking ${equipment?.name || 'alat'} atas nama ${booking.bookerName} akan dibatalkan. Jadwal ini akan tersedia kembali.`} confirmLabel="Ya, batalkan booking" onConfirm={onDelete} onClose={confirmed => { setConfirmCancellation(false); if (confirmed) complete(); }} />}
-  </dialog>
-);
+      {confirmCancellation && (
+        <ConfirmDialog
+          title="Batalkan booking?"
+          message={`Booking ${equipment?.name || 'alat'} atas nama ${booking.bookerName} akan dibatalkan. Jadwal ini akan tersedia kembali.`}
+          confirmLabel="Ya, batalkan booking"
+          onConfirm={onDelete}
+          onClose={(confirmed) => {
+            setConfirmCancellation(false);
+            if (confirmed) complete();
+          }}
+        />
+      )}
+    </dialog>
+  );
 };

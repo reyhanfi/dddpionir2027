@@ -353,7 +353,10 @@ export function App() {
             {currentRoute.page === 'HOME' && (
               <div className="home-dashboard">
                 <div className="dashboard-intro">
-                  <div><h1>{accountPending ? <span className="skeleton greeting-skeleton" aria-label="Memuat nama akun" /> : <>{getGreeting(new Date())}, {account.profile?.name || 'Nama Kamu'}.</>}</h1></div>
+                  <div>
+                    <h1>{accountPending ? <span className="skeleton greeting-skeleton" aria-label="Memuat nama akun" /> : <>{getGreeting(new Date())}, {account.profile?.name || 'Nama Kamu'}.</>}</h1>
+                    <p>Vesmet Kepleset</p>
+                  </div>
 
                 </div>
                 {store.syncError && <div className="alert-banner" data-tone="crit">{store.syncError}</div>}

@@ -48,7 +48,7 @@ button, input, textarea, select { font-family: var(--font); }
   .mobile-menu-button { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--accent); }
   .mobile-nav-close { display: grid; flex: none; }
   .mobile-nav-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: #30232288; }
-  .app-side { display: flex; position: fixed; left: 0; top: 0; bottom: 0; z-index: 60; width: min(84vw, 290px); height: 100dvh; padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); gap: 20px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior: contain; border-radius: 0 18px 18px 0; box-shadow: 12px 0 40px #30232222; }
+  .app-side { display: flex; position: fixed; left: auto; right: 0; top: 0; bottom: 0; z-index: 60; width: min(84vw, 290px); height: 100dvh; padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); gap: 20px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior: contain; border-radius: 18px 0 0 18px; border-right: 0; border-left: 1px solid var(--line); box-shadow: -12px 0 40px #30232222; }
   .app-side::-webkit-scrollbar { display: none; }
   .app-side.mobile-nav-open .side-a { min-height: 44px; }
 }
@@ -345,7 +345,7 @@ button, input, textarea, select { font-family: var(--font); }
 /* Keep both layers mounted so a new target reverses an in-flight transition. */
 @media (max-width: 1023px) {
   .app-side {
-    transform: translateX(calc(-100% - 48px));
+    transform: translateX(calc(100% + 48px));
     visibility: hidden;
     pointer-events: none;
     transition: transform 260ms cubic-bezier(.2,.8,.2,1), visibility 0s linear 260ms;

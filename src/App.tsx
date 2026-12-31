@@ -371,7 +371,6 @@ export function App() {
           {/* Topbar desktop */}
           <header className="topbar">
             <div className="topbar-heading">
-              <button ref={mobileNavTrigger} type="button" className="mobile-menu-button" aria-label="Buka menu navigasi" aria-expanded={mobileNavOpen} aria-controls="main-navigation" onClick={() => setMobileNavOpen(true)}><Menu size={20} /></button>
               <div className="min-w-0">
               <h1 className="topbar-title">{pageTitle}</h1>
               <p className="topbar-sub">{pageSub}</p>
@@ -401,6 +400,7 @@ export function App() {
               >
                 <RefreshCw className={`w-4 h-4 ${store.loading ? 'animate-spin' : ''}`} />
               </button>
+              <button ref={mobileNavTrigger} type="button" className="mobile-menu-button" aria-label="Buka menu navigasi" aria-expanded={mobileNavOpen} aria-controls="main-navigation" onClick={() => setMobileNavOpen(true)}><Menu size={20} /></button>
             </div>
           </header>
 

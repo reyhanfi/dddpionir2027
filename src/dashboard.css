@@ -430,6 +430,10 @@ button, input, textarea, select { font-family: var(--font); }
 .modal-shell-narrow { width: min(24rem, calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
 .modal-shell > .modal-sheet { width: 100%; max-width: none; max-height: calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border-radius: 16px; animation: none; }
 .animated-modal.attendance-dialog { width: min(560px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right))); }
+.animated-modal.attendance-dialog-minimal { width: min(400px, calc(100vw - 28px - env(safe-area-inset-left) - env(safe-area-inset-right))); padding: 18px; border-radius: 26px; }
+.attendance-dialog-minimal form { margin-top: 0; }
+.attendance-dialog-minimal .attendance-camera { margin-top: 0; }
+.attendance-dialog-minimal .game-submit { margin-top: 14px; }
 .attendance-preview { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .attendance-preview img { display: block; width: 100%; max-width: 460px; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 18px; border: 1px solid var(--line); background: var(--surface-2); }
 .attendance-retake { min-height: 40px; }

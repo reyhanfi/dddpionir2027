@@ -18,6 +18,7 @@ interface CameraCaptureProps {
   imageFormat?: 'image/jpeg' | 'image/webp';
   aspectRatio?: 'square';
   autoStart?: boolean;
+  minimal?: boolean;
 }
 
 export const CameraCapture: React.FC<CameraCaptureProps> = ({
@@ -29,6 +30,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   imageFormat = 'image/jpeg',
   aspectRatio,
   autoStart = false,
+  minimal = false,
 }) => {
   const isSquare = aspectRatio === 'square';
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -206,9 +208,11 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <label className="text-[12px] font-semibold text-[var(--ink)]">{label} *</label>
-      </div>
+      {!minimal && (
+        <div className="flex items-center justify-between">
+          <label className="text-[12px] font-semibold text-[var(--ink)]">{label} *</label>
+        </div>
+      )}
 
       {/* Fallback native file inputs */}
       <input
@@ -231,10 +235,12 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
       {photoUrl ? (
         <div className={`relative overflow-hidden ${isSquare ? 'rounded-[24px] max-w-[360px] mx-auto aspect-square bg-black shadow-lg' : 'rounded-[14px] border border-[var(--line)] bg-black/5'}`}>
           <img src={photoUrl} alt="Preview Foto" className={isSquare ? 'w-full h-full object-cover' : 'w-full max-h-56 object-contain'} />
-          <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-md text-white text-[10px] font-semibold flex items-center gap-1">
-            <CheckCircle2 className="w-3 h-3" />
-            Foto Siap
-          </div>
+          {!minimal && (
+            <div className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/50 backdrop-blur-md text-white text-[10px] font-semibold flex items-center gap-1">
+              <CheckCircle2 className="w-3 h-3" />
+              Foto Siap
+            </div>
+          )}
           <button
             type="button"
             onClick={onClear}
@@ -257,10 +263,12 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               className={`w-full object-cover bg-black ${isSquare ? 'h-full' : 'h-60'}`}
               style={{ transform: facingMode === 'user' ? 'scaleX(-1)' : undefined }}
             />
-            <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md text-white text-[10px] font-semibold">
-              <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
-              Kamera Aktif
-            </div>
+            {!minimal && (
+              <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md text-white text-[10px] font-semibold">
+                <span className="w-2 h-2 rounded-full bg-white animate-pulse" />
+                Kamera Aktif
+              </div>
+            )}
             <div className="absolute top-3 right-3 flex items-center gap-1.5">
               <button
                 type="button"
@@ -271,15 +279,17 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
               >
                 <RefreshCw className="w-4 h-4" />
               </button>
-              <button
-                type="button"
-                onClick={stopStream}
-                title="Tutup Kamera"
-                aria-label="Tutup kamera"
-                className="p-2 rounded-full bg-black/45 hover:bg-black/70 text-white backdrop-blur-md cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              {!minimal && (
+                <button
+                  type="button"
+                  onClick={stopStream}
+                  title="Tutup Kamera"
+                  aria-label="Tutup kamera"
+                  className="p-2 rounded-full bg-black/45 hover:bg-black/70 text-white backdrop-blur-md cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
             {isSquare && (
               <div

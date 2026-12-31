@@ -127,9 +127,7 @@ export function CommunityDashboard({ onSeeAllPhotos, cameraRequest = 0, onCamera
       )}
     </section>
 
-    {playing && <dialog {...attendanceMotion.dialogProps} aria-labelledby="game-title" className="daily-dialog animated-modal attendance-dialog">
-      <div className="game-title-row"><span className="eyebrow">ABSEN FOTO</span><button className="icon-btn" aria-label="Tutup absen foto" disabled={daily.saving} onClick={attendanceMotion.close}><X size={18} /></button></div>
-      <h2 id="game-title">Absen hari ini</h2>
+    {playing && <dialog {...attendanceMotion.dialogProps} aria-label="Kamera absen foto" className="daily-dialog animated-modal attendance-dialog attendance-dialog-minimal">
       <form onSubmit={async event => {
         event.preventDefault(); setMessage('');
         try {
@@ -148,17 +146,6 @@ export function CommunityDashboard({ onSeeAllPhotos, cameraRequest = 0, onCamera
           }
         }
       }}>
-        {account.profile ? (
-          <div className="attendance-profile">
-            <strong>{account.profile.name}</strong>
-            <span>{SUBDIVISION_META[account.profile.subdivision].label}</span>
-          </div>
-        ) : (
-          <>
-            <label className="game-name">Nama peserta<input required maxLength={40} value={name} onChange={event => setName(event.target.value)} placeholder="Tulis nama kamu" autoComplete="nickname" disabled={daily.saving} /></label>
-            <label className="game-name">Subdivisi<select required value={subdivision} onChange={event => setSubdivision(event.target.value as Subdivision)} disabled={daily.saving}><option value="">Pilih subdivisi</option>{SUBDIVISIONS.map(sub => <option key={sub} value={sub}>{SUBDIVISION_META[sub].label}</option>)}</select></label>
-          </>
-        )}
         <fieldset disabled={daily.saving} className="attendance-camera">
           <CameraCapture
             label="Foto wajah"
@@ -169,10 +156,11 @@ export function CommunityDashboard({ onSeeAllPhotos, cameraRequest = 0, onCamera
             imageFormat="image/webp"
             aspectRatio="square"
             autoStart
+            minimal
           />
         </fieldset>
         {message && <p className="game-message" role="alert">{message}</p>}
-        <button className="daily-play game-submit" disabled={daily.saving || !photo}>{daily.saving ? 'Menyimpan…' : 'Kirim foto'}<ArrowRight size={16} /></button>
+        <button className="daily-play game-submit" disabled={daily.saving || !photo}>{daily.saving ? 'Menyimpan…' : 'Kirim foto'}</button>
       </form>
     </dialog>}
 

@@ -190,9 +190,6 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     <div className="space-y-2">
       <div className="flex items-center justify-between">
         <label className="text-[12px] font-semibold text-[var(--ink)]">{label} *</label>
-        {!photoUrl && (
-          <span className="text-[11px] font-semibold text-[var(--crit-ink)]">Wajib foto</span>
-        )}
       </div>
 
       {/* Fallback native file inputs */}

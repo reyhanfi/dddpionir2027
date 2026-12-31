@@ -25,9 +25,7 @@ export function AccountModal() {
   }, [account.profile?.id, account.profile?.name, account.profile?.subdivision]);
   const close = motion.close;
   return <dialog {...motion.dialogProps} className="daily-dialog account-dialog animated-modal" aria-labelledby="account-title">
-    <div className="game-title-row"><span className="eyebrow">AKUN DDD</span><button className="icon-btn" aria-label="Tutup akun" disabled={busy} onClick={close}><X size={18} /></button></div>
-    <h2 id="account-title">{account.user ? 'Profil kamu' : register ? 'Kenalan dulu, yuk.' : 'Selamat datang lagi.'}</h2>
-    {!account.user && <p>Satu akun untuk profil, katalog foto, dan streak di semua perangkat.</p>}
+    <div className="game-title-row"><h2 id="account-title">{account.user ? 'Profil kamu' : register ? 'Daftar akun' : 'Masuk'}</h2><button className="icon-btn" aria-label="Tutup akun" disabled={busy} onClick={close}><X size={18} /></button></div>
     {!supabase ? <p className="game-message">Login tersedia setelah Supabase dihubungkan. Saat ini website berjalan dalam mode lokal.</p> : account.loading ? <p>Memuat profil…</p> : <form onSubmit={async event => {
       event.preventDefault(); setError(''); setNotice(''); setBusy(true);
       try {

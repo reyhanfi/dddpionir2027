@@ -1,54 +1,283 @@
-import { DateTimePicker } from './DateTimePicker';
 import { ProtectedPhoto } from './ProtectedPhoto';
-import { loadPrivatePhoto } from '../lib/privatePhotos';
 import { useModalMotion } from './useModalMotion';
-import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, Camera, ChevronLeft, ChevronRight, Download, LoaderCircle, X } from 'lucide-react';
-import { DailyCompletion, dayKey, shiftDay } from '../utils/daily';
-import { Subdivision } from '../types';
-import { SUBDIVISIONS, SUBDIVISION_META } from '../utils/labels';
-import { downloadAttendancePhoto } from '../utils/downloadPhoto';
+import React, { useEffect, useRef, useState } from 'react';
+import { Camera, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { DailyCompletion } from '../utils/daily';
+import { SUBDIVISION_META } from '../utils/labels';
 import { CatalogSkeleton } from './Skeleton';
 
-export function AttendanceCatalog({ entries, today, date, onDateChange, playerId, loading, error }: {
-  entries: DailyCompletion[]; today: string; date: string; onDateChange: (date: string) => void;
-  playerId: string; loading: boolean; error: string;
+const SWIPE_THRESHOLD = 48;
+
+export function AttendanceCatalog({ entries, date, playerId, loading, error }: {
+  entries: DailyCompletion[];
+  date: string;
+  playerId: string;
+  loading: boolean;
+  error: string;
 }) {
-  const [subdivision, setSubdivision] = useState<Subdivision | 'ALL'>('ALL');
-  const [onlyMe, setOnlyMe] = useState(false);
-  const [selected, setSelected] = useState<DailyCompletion | null>(null);
-  const [downloading, setDownloading] = useState<string | null>(null);
-  const [downloadError, setDownloadError] = useState('');
-  const download = async (entry: DailyCompletion) => {
-    if (downloading) return;
-    setDownloading(`${entry.playerId}-${entry.day}`); setDownloadError('');
-    try { await downloadAttendancePhoto(entry, loadPrivatePhoto); }
-    catch (err) { setDownloadError(err instanceof Error ? err.message : 'Foto gagal diunduh. Coba lagi.'); }
-    finally { setDownloading(null); }
-  };
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [dragX, setDragX] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [failedPhotos, setFailedPhotos] = useState<Set<string>>(() => new Set());
-  const markUnavailable = (url: string) => setFailedPhotos(previous => new Set(previous).add(url));
+
+  const dragRef = useRef<{ id: number; startX: number; startY: number; moved: boolean } | null>(null);
+  const suppressClick = useRef(false);
   const opener = useRef<HTMLElement | null>(null);
-  const photos = entries.filter(entry => entry.day === date && (!onlyMe || entry.playerId === playerId));
-  const filtered = photos.filter(entry => subdivision === 'ALL' || entry.subdivision === subdivision);
-  const photoMotion = useModalMotion(() => { setSelected(null); opener.current?.focus(); }, { open: Boolean(selected) });
+
+  const filtered = entries.filter(entry => entry.day === date);
+  const total = filtered.length;
+  const safeIndex = total ? Math.min(activeIndex, total - 1) : 0;
+  const selected = selectedIndex !== null && filtered[selectedIndex] ? filtered[selectedIndex] : null;
+
+  useEffect(() => {
+    setActiveIndex(0);
+    setSelectedIndex(null);
+    setDragX(0);
+    setDragging(false);
+  }, [date]);
+
+  useEffect(() => {
+    if (activeIndex >= total && total > 0) setActiveIndex(total - 1);
+  }, [activeIndex, total]);
+
+  const markUnavailable = (url: string) => setFailedPhotos(previous => new Set(previous).add(url));
+
+  const go = (step: number) => {
+    if (total <= 1) return;
+    setActiveIndex(prev => (prev + step + total) % total);
+    setDragX(0);
+  };
+
+  const goModal = (step: number) => {
+    if (total <= 1 || selectedIndex === null) return;
+    const next = (selectedIndex + step + total) % total;
+    setSelectedIndex(next);
+    setActiveIndex(next);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (total <= 1 || e.button !== 0) return;
+    dragRef.current = { id: e.pointerId, startX: e.clientX, startY: e.clientY, moved: false };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    const dy = e.clientY - d.startY;
+    if (!d.moved) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return;
+      d.moved = true;
+      setDragging(true);
+      try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    }
+    setDragX(dx);
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    dragRef.current = null;
+    if (d.moved) {
+      const dx = e.clientX - d.startX;
+      suppressClick.current = true;
+      window.setTimeout(() => { suppressClick.current = false; }, 80);
+      if (!cancelled && Math.abs(dx) >= SWIPE_THRESHOLD) {
+        go(dx < 0 ? 1 : -1);
+      }
+    }
+    setDragging(false);
+    setDragX(0);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+  };
+
+  const handleModalKeyDown = (e: React.KeyboardEvent<HTMLDialogElement>) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); goModal(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); goModal(-1); }
+  };
+
+  const getRelativeOffset = (index: number) => {
+    let diff = index - safeIndex;
+    if (total > 2) {
+      if (diff > total / 2) diff -= total;
+      if (diff < -total / 2) diff += total;
+    }
+    return diff;
+  };
+
+  const photoMotion = useModalMotion(() => { setSelectedIndex(null); opener.current?.focus(); }, { open: Boolean(selected) });
   const closePhoto = photoMotion.close;
-  useEffect(() => { if (date > today) onDateChange(today); }, [today, date, onDateChange]);
-  return <section className="attendance-catalog" aria-labelledby="catalog-title">
-    <div className="weekly-heading"><div><h2 id="catalog-title">The face of DDD Pionir 27 <Camera size={21} /></h2></div>
-      <div className="catalog-date"><button aria-label="Foto hari sebelumnya" onClick={() => onDateChange(shiftDay(date, -1))}><ChevronLeft size={18} /></button><div className="catalog-date-field"><DateTimePicker mode="date" label="Tanggal foto absen" value={date} max={today} onChange={value => { if (value && value <= dayKey()) onDateChange(value); }} /></div><button aria-label="Foto hari berikutnya" disabled={date >= today} onClick={() => onDateChange(shiftDay(date, 1))}><ChevronRight size={18} /></button></div>
-    </div>
-    <div className="catalog-filters" aria-label="Filter katalog subdivisi">
-      {(['ALL', ...SUBDIVISIONS] as const).map(sub => <button key={sub} aria-pressed={subdivision === sub} onClick={() => setSubdivision(sub)}>{sub === 'ALL' ? 'Semua' : SUBDIVISION_META[sub].label}<span>{photos.filter(entry => sub === 'ALL' || entry.subdivision === sub).length}</span></button>)}
-    </div>
-    <div className="catalog-summary"><p>{filtered.length} foto · {new Date(`${date}T00:00:00Z`).toLocaleDateString('id-ID', { dateStyle: 'long', timeZone: 'UTC' })}</p><label><input type="checkbox" checked={onlyMe} onChange={event => setOnlyMe(event.target.checked)} />Foto saya</label></div>
-    {downloadError && !selected && <p className="game-message" role="alert">{downloadError}</p>}
-    {loading ? <CatalogSkeleton /> : error ? <div className="board-empty">Katalog belum bisa dimuat. Coba muat ulang absen.</div> : filtered.length ? <div className="attendance-grid">{filtered.map(entry => <article className="attendance-photo" key={`${entry.playerId}-${entry.day}`}><button type="button" className="attendance-photo-open" disabled={failedPhotos.has(entry.photoUrl)} onClick={event => { opener.current = event.currentTarget; setDownloadError(''); setSelected(entry); }}>
-      {failedPhotos.has(entry.photoUrl) ? <div className="attendance-photo-unavailable"><Camera size={24} /><span>Foto tidak tersedia</span></div> : <ProtectedPhoto src={entry.photoUrl} alt={`Foto absen ${entry.name}, ${date}`} loading="lazy" onUnavailable={() => markUnavailable(entry.photoUrl)} />}<span><strong>{entry.name}</strong><small>{SUBDIVISION_META[entry.subdivision].label}{entry.playerId === playerId ? ' · Kamu' : ''}</small></span>
-    </button>{!failedPhotos.has(entry.photoUrl) && <button type="button" className="photo-download-icon" aria-label={`Unduh foto ${entry.name}`} title="Simpan foto" disabled={downloading !== null} onClick={() => void download(entry)}>{downloading === `${entry.playerId}-${entry.day}` ? <LoaderCircle size={18} className="animate-spin" /> : <Download size={18} />}</button>}</article>)}</div> : <div className="catalog-empty"><Camera size={28} /><strong>Belum ada wajah di sini</strong><p>{onlyMe ? 'Kamu belum mengirim foto pada tanggal ini.' : 'Foto absen pada tanggal dan subdivisi ini akan tampil di sini.'}</p></div>}
-    {selected && <dialog {...photoMotion.dialogProps} className="photo-dialog animated-modal" aria-labelledby="photo-title">
-      <div className="photo-dialog-head"><div><h3 id="photo-title">{selected.name}</h3><p>{SUBDIVISION_META[selected.subdivision].label} · {selected.day} · WIB</p></div><div className="photo-dialog-actions"><button type="button" className="photo-save-button" disabled={downloading !== null || failedPhotos.has(selected.photoUrl)} onClick={() => void download(selected)}>{downloading === `${selected.playerId}-${selected.day}` ? <LoaderCircle size={16} className="animate-spin" /> : <Download size={16} />}<span>{downloading === `${selected.playerId}-${selected.day}` ? 'Menyimpan…' : 'Simpan foto'}</span></button><button className="icon-btn" aria-label="Tutup foto" onClick={closePhoto}><X size={20} /></button></div></div>{failedPhotos.has(selected.photoUrl) ? <div className="attendance-photo-unavailable"><Camera size={24} /><span>Foto tidak tersedia</span></div> : <ProtectedPhoto src={selected.photoUrl} alt={`Foto absen ${selected.name} pada ${selected.day}`} onUnavailable={() => markUnavailable(selected.photoUrl)} />}
-      {downloadError && <p className="photo-download-error" role="alert">{downloadError}</p>}
-    </dialog>}
-  </section>;
+
+  return <div className="locket-open">
+    {loading ? (
+      <CatalogSkeleton />
+    ) : error ? (
+      <div className="locket-empty">Foto belum bisa dimuat.</div>
+    ) : total ? (
+      <div className="locket-stage" onKeyDown={handleKeyDown}>
+        <div
+          className="locket-deck"
+          role="region"
+          aria-roledescription="carousel"
+          aria-label="Foto Face of DDD"
+          tabIndex={0}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={e => finishDrag(e, false)}
+          onPointerCancel={e => finishDrag(e, true)}
+        >
+          {filtered.map((entry, index) => {
+            const offset = getRelativeOffset(index);
+            const isActive = offset === 0;
+            const visible = Math.abs(offset) <= 2;
+            if (!visible) return null;
+
+            const isUnavailable = failedPhotos.has(entry.photoUrl);
+            const dragTilt = isActive && dragging ? dragX * 0.03 : 0;
+            const translateX = isActive ? `${dragX}px` : `${offset * 24}px`;
+            const rotate = isActive ? `${dragTilt}deg` : `${offset * 3.5}deg`;
+            const scale = isActive ? 1 : Math.max(0.86, 1 - Math.abs(offset) * 0.065);
+            const opacity = isActive ? 1 : Math.abs(offset) === 1 ? 0.65 : 0.28;
+            const zIndex = 10 - Math.abs(offset);
+
+            return (
+              <article
+                key={`${entry.playerId}-${entry.day}`}
+                className={`locket-card${isActive ? ' is-active' : ''}${dragging && isActive ? ' is-dragging' : ''}`}
+                aria-hidden={!isActive}
+                style={{
+                  zIndex,
+                  opacity,
+                  transform: `translate3d(${translateX}, ${Math.abs(offset) * 6}px, 0) scale(${scale}) rotate(${rotate})`,
+                }}
+              >
+                <button
+                  type="button"
+                  className="locket-card-media"
+                  tabIndex={isActive ? 0 : -1}
+                  disabled={!isActive || isUnavailable}
+                  onClick={event => {
+                    if (!isActive || suppressClick.current || isUnavailable) return;
+                    opener.current = event.currentTarget;
+                    setSelectedIndex(index);
+                  }}
+                  aria-label={`Perbesar foto ${entry.name}`}
+                >
+                  {isUnavailable ? (
+                    <div className="locket-unavailable">
+                      <Camera size={28} />
+                      <span>Foto tidak tersedia</span>
+                    </div>
+                  ) : (
+                    <ProtectedPhoto
+                      src={entry.photoUrl}
+                      alt={`Foto ${entry.name}`}
+                      loading={Math.abs(offset) <= 1 ? 'eager' : 'lazy'}
+                      draggable={false}
+                      onUnavailable={() => markUnavailable(entry.photoUrl)}
+                    />
+                  )}
+                  <span className="locket-shade" aria-hidden="true" />
+                  <span className="locket-caption">
+                    <strong>{entry.name}</strong>
+                    <small>{SUBDIVISION_META[entry.subdivision].label}{entry.playerId === playerId ? ' · Kamu' : ''}</small>
+                  </span>
+                </button>
+              </article>
+            );
+          })}
+        </div>
+
+        {total > 1 && (
+          <div className="locket-controls">
+            <button
+              type="button"
+              className="locket-nav-btn"
+              onClick={() => go(-1)}
+              aria-label="Foto sebelumnya"
+            >
+              <ChevronLeft size={19} />
+            </button>
+
+            {total <= 8 ? (
+              <div className="locket-dots" role="tablist" aria-label="Pilih foto">
+                {filtered.map((entry, index) => (
+                  <button
+                    key={`${entry.playerId}-${entry.day}-dot`}
+                    type="button"
+                    role="tab"
+                    aria-selected={index === safeIndex}
+                    aria-label={`Foto ${entry.name}`}
+                    className={`locket-dot${index === safeIndex ? ' is-active' : ''}`}
+                    onClick={() => setActiveIndex(index)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <span className="locket-count" aria-live="polite">
+                {safeIndex + 1} / {total}
+              </span>
+            )}
+
+            <button
+              type="button"
+              className="locket-nav-btn"
+              onClick={() => go(1)}
+              aria-label="Foto berikutnya"
+            >
+              <ChevronRight size={19} />
+            </button>
+          </div>
+        )}
+      </div>
+    ) : (
+      <div className="locket-empty">
+        <Camera size={24} />
+        <strong>Belum ada foto hari ini</strong>
+      </div>
+    )}
+
+    {selected && (
+      <dialog {...photoMotion.dialogProps} onKeyDown={handleModalKeyDown} className="locket-lightbox animated-modal" aria-label={`Foto ${selected.name}`}>
+        <div className="locket-lightbox-card">
+          {failedPhotos.has(selected.photoUrl) ? (
+            <div className="locket-unavailable">
+              <Camera size={32} />
+              <span>Foto tidak tersedia</span>
+            </div>
+          ) : (
+            <ProtectedPhoto
+              src={selected.photoUrl}
+              alt={`Foto ${selected.name}`}
+              onUnavailable={() => markUnavailable(selected.photoUrl)}
+            />
+          )}
+          <span className="locket-shade" aria-hidden="true" />
+          <span className="locket-caption locket-caption-lg">
+            <strong>{selected.name}</strong>
+            <small>{SUBDIVISION_META[selected.subdivision].label}{selected.playerId === playerId ? ' · Kamu' : ''}</small>
+          </span>
+          <button
+            type="button"
+            className="locket-lightbox-close"
+            aria-label="Tutup foto"
+            onClick={closePhoto}
+          >
+            <X size={20} />
+          </button>
+        </div>
+        {total > 1 && (
+          <>
+            <button type="button" className="photo-lightbox-nav is-prev" aria-label="Foto sebelumnya" onClick={() => goModal(-1)}><ChevronLeft size={22} /></button>
+            <button type="button" className="photo-lightbox-nav is-next" aria-label="Foto berikutnya" onClick={() => goModal(1)}><ChevronRight size={22} /></button>
+          </>
+        )}
+      </dialog>
+    )}
+  </div>;
 }

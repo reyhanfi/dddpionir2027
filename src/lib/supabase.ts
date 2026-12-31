@@ -7,7 +7,14 @@ const supabasePublicKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabasePublicKey);
 
 export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl!, supabasePublicKey!)
+  ? createClient(supabaseUrl!, supabasePublicKey!, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        storage: typeof window !== 'undefined' ? window.localStorage : undefined,
+      },
+    })
   : null;
 
 const PHOTO_BUCKET = 'equipment-photos';

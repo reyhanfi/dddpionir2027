@@ -74,7 +74,6 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
   const status = store.getEquipmentStatus(equipment.id);
   const booking = store.getEquipmentBooking(equipment.id);
   const statusMeta = EQUIPMENT_STATUS_META[status];
-  const historyCount = store.loans.filter((l) => l.equipmentId === equipment.id).length;
   const overdue = activeLoan ? isOverdueDate(activeLoan.dueReturnAt) : false;
 
   const handleDeleteEquipment = () => { if (status !== 'DIPINJAM') setConfirmDelete(true); };
@@ -195,7 +194,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
             />
             <span className="absolute bottom-2 left-2 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-white text-[11px] font-semibold">
-              Foto Pengambilan · Ketuk perbesar
+              Foto Pengambilan
             </span>
           </button>
 
@@ -222,7 +221,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
           className="btn btn-primary btn-lg btn-block"
         >
           <RotateCcw className="w-4 h-4" />
-          Kembalikan Alat (Wajib Foto)
+          Kembalikan Alat
         </button>
       )}
 
@@ -240,9 +239,6 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
               <span className="block text-[13px] font-semibold text-[var(--ink)]">
                 Jadwal &amp; Booking Alat Ini
               </span>
-              <span className="block text-[11px] text-[var(--ink-3)] mt-0.5">
-                {store.bookings.filter((b) => b.equipmentId === equipment.id).length} jadwal booking
-              </span>
             </span>
           </div>
           <ChevronRight className="w-4 h-4 text-[var(--ink-3)] shrink-0 transition-transform group-hover:translate-x-0.5" />
@@ -259,9 +255,6 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
             <span className="min-w-0">
               <span className="block text-[13px] font-semibold text-[var(--ink)]">
                 Riwayat Alat Ini
-              </span>
-              <span className="block text-[11px] text-[var(--ink-3)] mt-0.5">
-                {historyCount} catatan peminjaman
               </span>
             </span>
           </div>

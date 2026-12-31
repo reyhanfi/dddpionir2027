@@ -91,9 +91,6 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
           <h2 className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-tight">
             {title}
           </h2>
-          <p className="text-[12px] text-[var(--ink-3)] mt-0.5">
-            {sectionItems.length} link tersimpan
-          </p>
         </div>
       </div>
 

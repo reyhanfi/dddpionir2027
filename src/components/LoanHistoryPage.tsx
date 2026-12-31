@@ -56,9 +56,11 @@ export const LoanHistoryPage: React.FC<LoanHistoryPageProps> = ({
           <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-tight">
             Riwayat Peminjaman
           </h2>
-          <p className="meta-text mt-1 truncate">
-            {filteredEquipment ? filteredEquipment.name : `${loans.length} catatan`}
-          </p>
+          {filteredEquipment && (
+            <p className="meta-text mt-1 truncate">
+              {filteredEquipment.name}
+            </p>
+          )}
         </div>
 
         <Select

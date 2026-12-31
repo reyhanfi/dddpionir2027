@@ -308,7 +308,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
           <label className="booking-equipment-search"><span>Cari barang</span><div><Search size={18} aria-hidden="true" /><input type="search" placeholder="Cari nama barang…" value={equipmentQuery} onChange={event => setEquipmentQuery(event.target.value)} /></div></label>
           <div className="booking-owner-filter"><span id="booking-owner-label">Pemilik</span><Select value={ownerFilter} onChange={setOwnerFilter} ariaLabel="Filter pemilik alat" options={[{ value: 'ALL', label: 'Semua pemilik' }, ...ownerOptions]} /></div>
         </div>
-        <div className="booking-equipment-summary"><p role="status">{equipmentQuery || ownerFilter !== 'ALL' ? `${visibleEquipment.length} dari ${store.equipment.length} alat` : `Semua alat · ${store.equipment.length} barang`}</p>{(equipmentQuery || ownerFilter !== 'ALL') && <button type="button" onClick={resetFilters}>Reset filter</button>}</div>
+        {(equipmentQuery || ownerFilter !== 'ALL') && <div className="booking-equipment-summary"><button type="button" onClick={resetFilters}>Reset filter</button></div>}
       </section>}
 
       {/* Date Range Navigator */}
@@ -350,12 +350,9 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
             <CalendarRange className="w-5 h-5" />
           </span>
           <p className="text-[14px] font-semibold text-[var(--ink)]">Belum ada alat terdaftar</p>
-          <p className="text-[12px] text-[var(--ink-3)]">
-            Tambahkan alat dulu di List Alat agar bisa dibooking di kalender.
-          </p>
         </div>
       ) : visibleEquipment.length === 0 ? (
-        <div className="catalog-empty"><Search size={24} /><strong>Barang tidak ditemukan</strong><p>Coba nama barang lain atau pilih semua pemilik.</p><button type="button" className="btn btn-secondary" onClick={resetFilters}>Tampilkan semua alat</button></div>
+        <div className="catalog-empty"><Search size={24} /><strong>Barang tidak ditemukan</strong><button type="button" className="btn btn-secondary" onClick={resetFilters}>Tampilkan semua alat</button></div>
       ) : (
         <>
           {/* CALENDAR TIMELINE GRID */}
@@ -483,16 +480,12 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
                 </div>
               </div>
             </div>
-
-            <div className="px-4 py-2.5 bg-[var(--surface-2)] border-t border-[var(--line)] text-[11px] text-[var(--ink-3)] font-medium">
-              Ketuk tanggal untuk booking · gunakan panah di atas untuk ganti rentang
-            </div>
           </div>
 
           {/* COMPACT SCHEDULE LIST FOR THIS WEEK */}
           <div className="space-y-2.5">
             <h3 className="section-label px-1">
-              Jadwal di Rentang Ini ({windowBookings.length})
+              Jadwal
             </h3>
 
             {windowBookings.length === 0 ? (

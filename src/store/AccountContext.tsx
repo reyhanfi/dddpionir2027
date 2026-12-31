@@ -40,18 +40,36 @@ function useAccountState() {
     if (!client) return;
     let active = true;
     let revision = 0;
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
       revision++;
+      if (event === 'SIGNED_OUT') {
+        profileRevision.current++;
+        activeUserId.current = null;
+        currentProfile.current = null;
+        setUser(null); setProfile(null); setError(''); setLoading(false);
+        return;
+      }
       // Run profile queries outside Supabase's auth callback lock.
       window.setTimeout(() => { if (active) void loadProfile(session?.user ?? null); }, 0);
     });
+    const syncAutoRefresh = () => {
+      if (document.visibilityState === 'visible') client.auth.startAutoRefresh();
+      else client.auth.stopAutoRefresh();
+    };
+    syncAutoRefresh();
+    document.addEventListener('visibilitychange', syncAutoRefresh);
     const initialRevision = revision;
     void client.auth.getSession().then(({ data, error: authError }) => {
       if (!active || revision !== initialRevision) return;
       if (authError) { setError('Sesi belum dapat dimuat. Coba masuk lagi.'); setLoading(false); }
       else void loadProfile(data.session?.user ?? null);
     });
-    return () => { active = false; profileRevision.current++; subscription.unsubscribe(); };
+    return () => {
+      active = false;
+      profileRevision.current++;
+      document.removeEventListener('visibilitychange', syncAutoRefresh);
+      subscription.unsubscribe();
+    };
   }, [loadProfile]);
   useEffect(() => {
     const client = supabase;

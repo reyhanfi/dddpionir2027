@@ -57,11 +57,6 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
     return true;
   });
 
-  const diSekreCount = store.equipment.filter(
-    (eq) => store.getEquipmentStatus(eq.id) === 'DI_SEKRE'
-  ).length;
-  const dipinjamCount = store.equipment.filter(eq => store.getEquipmentStatus(eq.id) === 'DIPINJAM').length;
-  const dibookingCount = store.equipment.filter(eq => store.getEquipmentStatus(eq.id) === 'DIBOOKING').length;
   const hasActiveFilter =
     statusFilter !== 'ALL' || categoryFilter !== 'ALL' || Boolean(searchQuery.trim());
 
@@ -80,36 +75,15 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
         </button>
       </div>
 
-      {/* Title + ringkasan status */}
-      <div className="card-flat p-4">
-        <div className="flex items-center gap-3 mb-4">
-          <span className="tile tile-lg tone-green">
-            <CalendarRange className="w-5 h-5" />
-          </span>
-          <div className="min-w-0">
-            <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-tight">
-              List Alat
-            </h2>
-            <p className="meta-text mt-0.5">
-              {diSekreCount} tersedia · {dibookingCount} dibooking · {dipinjamCount} dipinjam
-            </p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-3 overflow-hidden rounded-[14px] border border-[var(--line)] bg-[var(--card)]">
-          <div className="p-3 border-r border-[var(--line)]">
-            <p className="info-label">Di Sekre</p>
-            <p className="mt-1 text-[24px] font-semibold leading-none tracking-[-0.03em] text-[var(--accent-text)]">
-              {diSekreCount}
-            </p>
-          </div>
-          <div className="p-3 border-r border-[var(--line)]"><p className="info-label">Dibooking</p><p className="mt-1 text-[24px] font-semibold leading-none text-[var(--warn-ink)]">{dibookingCount}</p></div>
-          <div className="p-3">
-            <p className="info-label">Dipinjam</p>
-            <p className="mt-1 text-[24px] font-semibold leading-none tracking-[-0.03em] text-[var(--warn-ink)]">
-              {dipinjamCount}
-            </p>
-          </div>
+      {/* Title */}
+      <div className="card-flat p-4 flex items-center gap-3">
+        <span className="tile tile-lg tone-green">
+          <CalendarRange className="w-5 h-5" />
+        </span>
+        <div className="min-w-0">
+          <h2 className="text-[20px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-tight">
+            List Alat
+          </h2>
         </div>
       </div>
 
@@ -188,9 +162,10 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
             onChange={(v) => setStatusFilter(v as 'ALL' | EquipmentStatus)}
             ariaLabel="Filter status alat"
             options={[
-              { value: 'ALL', label: `Semua Status (${store.equipment.length})` },
-              { value: 'DI_SEKRE', label: `Di Sekre (${diSekreCount})` },
-              { value: 'DIPINJAM', label: `Dipinjam (${dipinjamCount})` },
+              { value: 'ALL', label: 'Semua Status' },
+              { value: 'DI_SEKRE', label: 'Di Sekre' },
+              { value: 'DIBOOKING', label: 'Dibooking' },
+              { value: 'DIPINJAM', label: 'Dipinjam' },
             ]}
           />
         </div>

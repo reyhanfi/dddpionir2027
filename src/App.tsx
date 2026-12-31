@@ -30,15 +30,6 @@ import { AuthGate } from './components/AuthGate';
 import { PwaControls } from './components/PwaControls';
 import { PageSkeleton } from './components/Skeleton';
 
-function formatLongDate(date: Date): string {
-  return date.toLocaleDateString('id-ID', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-    year: 'numeric',
-  });
-}
-
 function getGreeting(date: Date): string {
   const h = date.getHours();
   return `Selamat ${h < 4 || h >= 18 ? 'malam' : h < 11 ? 'pagi' : h < 15 ? 'siang' : 'sore'}`;
@@ -135,14 +126,6 @@ export function App() {
     };
   }, [mobileNavOpen]);
 
-  const diSekreCount = store.equipment.filter(
-    (eq) => store.getEquipmentStatus(eq.id) === 'DI_SEKRE'
-  ).length;
-  const dipinjamCount = store.equipment.filter(eq => store.getEquipmentStatus(eq.id) === 'DIPINJAM').length;
-  const dibookingCount = store.equipment.filter(eq => store.getEquipmentStatus(eq.id) === 'DIBOOKING').length;
-  const totalBookings = store.bookings.length;
-  const umumLinkCount = store.links.filter((l) => l.section === 'UMUM').length;
-
   const routeKey =
     currentRoute.page === 'LINKS'
       ? `LINKS-${currentRoute.section}`
@@ -179,9 +162,9 @@ export function App() {
               ? 'Booking Alat'
               : 'Riwayat Peminjaman';
 
-  const pageSub = `${formatLongDate(new Date())} · ${
-    account.profile ? (account.profile.isOrganizer ? 'Admin' : SUBDIVISION_META[account.profile.subdivision].label) : accountPending ? 'Memuat akun…' : 'Pengunjung'
-  }`;
+  const pageSub = account.profile
+    ? (account.profile.isOrganizer ? 'Admin' : SUBDIVISION_META[account.profile.subdivision].label)
+    : accountPending ? 'Memuat akun…' : 'Pengunjung';
 
   useLayoutEffect(() => {
     const nav = sideNav.current;
@@ -207,6 +190,15 @@ export function App() {
     observer.observe(nav);
     return () => observer.disconnect();
   }, [activeKey, account.loading, account.profile?.subdivision, account.profile?.isOrganizer]);
+
+  if (!authorized && accountPending) {
+    return (
+      <div className="account-loading-screen" role="status" aria-live="polite">
+        <img src={dddLogo} alt="Logo DDD" width={64} height={64} />
+        <span>Memuat sesi akun…</span>
+      </div>
+    );
+  }
 
   if (!authorized) return <AuthGate />;
 
@@ -318,7 +310,7 @@ export function App() {
               </span>
               <span className="side-user-txt">
                 <strong>{accountPending ? 'Memuat akun…' : account.profile?.name || 'Masuk / Daftar'}</strong>
-                <span>{account.profile ? (account.profile.isOrganizer ? 'Admin · Semua subdivisi' : SUBDIVISION_META[account.profile.subdivision].label) : accountPending ? 'Menyiapkan profil' : 'Masuk untuk akses akun'}</span>
+                <span>{account.profile ? (account.profile.isOrganizer ? 'Admin' : SUBDIVISION_META[account.profile.subdivision].label) : accountPending ? 'Menyiapkan profil' : 'Masuk untuk akses akun'}</span>
               </span>
             </button>
           </div>
@@ -361,18 +353,18 @@ export function App() {
             {currentRoute.page === 'HOME' && (
               <div className="home-dashboard">
                 <div className="dashboard-intro">
-                  <div><span className="eyebrow">Warung DDD Pionir 2027</span><h1>{accountPending ? <span className="skeleton greeting-skeleton" aria-label="Memuat nama akun" /> : <>{getGreeting(new Date())}, {account.profile?.name || 'Nama Kamu'}.</>}</h1></div>
+                  <div><h1>{accountPending ? <span className="skeleton greeting-skeleton" aria-label="Memuat nama akun" /> : <>{getGreeting(new Date())}, {account.profile?.name || 'Nama Kamu'}.</>}</h1></div>
 
                 </div>
                 {store.syncError && <div className="alert-banner" data-tone="crit">{store.syncError}</div>}
-                <CommunityDashboard equipment={store.equipment} loans={store.loans} />
+                <CommunityDashboard />
                 <section className="hub-shortcuts" aria-labelledby="shortcut-title">
-                  <div className="shortcut-heading"><h2 id="shortcut-title">Keperluan DDD</h2><span>Semua yang kamu butuhkan</span></div>
+                  <div className="shortcut-heading"><h2 id="shortcut-title">Keperluan DDD</h2></div>
                   <div className="shortcut-grid">
-                    <button onClick={() => navigate({ page: 'EQUIPMENT_LIST' })}><Camera size={19} /><span><strong>Daftar alat</strong><small>{diSekreCount} tersedia · {dibookingCount} dibooking · {dipinjamCount} dipinjam</small></span><ChevronRight size={16} /></button>
-                    <button onClick={() => navigate({ page: 'EQUIPMENT_BOOKING' })}><CalendarRange size={19} /><span><strong>Booking alat</strong><small>{totalBookings} jadwal tercatat</small></span><ChevronRight size={16} /></button>
-                    <button onClick={() => navigate({ page: 'LOAN_HISTORY' })}><History size={19} /><span><strong>Riwayat</strong><small>Catatan peminjaman</small></span><ChevronRight size={16} /></button>
-                    <button onClick={() => handleOpenSection('UMUM')}><FolderKanban size={19} /><span><strong>Info & agenda umum</strong><small>{umumLinkCount} tautan bersama</small></span><ChevronRight size={16} /></button>
+                    <button onClick={() => navigate({ page: 'EQUIPMENT_LIST' })}><Camera size={19} /><span><strong>Daftar alat</strong></span><ChevronRight size={16} /></button>
+                    <button onClick={() => navigate({ page: 'EQUIPMENT_BOOKING' })}><CalendarRange size={19} /><span><strong>Booking alat</strong></span><ChevronRight size={16} /></button>
+                    <button onClick={() => navigate({ page: 'LOAN_HISTORY' })}><History size={19} /><span><strong>Riwayat</strong></span><ChevronRight size={16} /></button>
+                    <button onClick={() => handleOpenSection('UMUM')}><FolderKanban size={19} /><span><strong>Info & agenda umum</strong></span><ChevronRight size={16} /></button>
                   </div>
                   <div className="subdivision-shortcuts" role="group" aria-labelledby="subdivision-shortcuts-title">
                     <span id="subdivision-shortcuts-title" className="subdivision-shortcuts-label">Subdivisi</span>

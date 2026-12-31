@@ -48,7 +48,8 @@ button, input, textarea, select { font-family: var(--font); }
   .mobile-menu-button { display: grid; place-items: center; width: 42px; height: 42px; flex: none; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--accent); }
   .mobile-nav-close { display: grid; flex: none; }
   .mobile-nav-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: #30232288; }
-  .app-side { display: flex; position: fixed; left: 0; top: 0; bottom: 0; z-index: 60; width: min(84vw, 290px); height: 100dvh; padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); gap: 20px; overflow-y: auto; overscroll-behavior: contain; border-radius: 0 18px 18px 0; box-shadow: 12px 0 40px #30232222; }
+  .app-side { display: flex; position: fixed; left: 0; top: 0; bottom: 0; z-index: 60; width: min(84vw, 290px); height: 100dvh; padding: max(20px, env(safe-area-inset-top)) 16px max(20px, env(safe-area-inset-bottom)); gap: 20px; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; -ms-overflow-style: none; overscroll-behavior: contain; border-radius: 0 18px 18px 0; box-shadow: 12px 0 40px #30232222; }
+  .app-side::-webkit-scrollbar { display: none; }
   .app-side.mobile-nav-open .side-a { min-height: 44px; }
 }
 .account-button { display: inline-flex; justify-content: center; align-items: center; min-height: 42px; max-width: 220px; padding: 9px 16px; border: 1px solid var(--accent); border-radius: 10px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; text-align: center; }
@@ -437,7 +438,7 @@ button, input, textarea, select { font-family: var(--font); }
   .animated-modal, .animated-modal::backdrop { transition: none; }
 }
 .side-nav { position: relative; isolation: isolate; }
-.side-active-indicator { position: absolute; top: 0; left: 0; z-index: 0; pointer-events: none; transition: transform 340ms cubic-bezier(.22,1.08,.36,1), height 240ms ease-out, width 240ms ease-out, opacity 120ms ease-out; }
+.side-active-indicator { position: absolute; top: 0; left: 0; max-width: 100%; z-index: 0; pointer-events: none; transition: transform 340ms cubic-bezier(.22,1.08,.36,1), height 240ms ease-out, width 240ms ease-out, opacity 120ms ease-out; }
 .side-active-blob { display: block; width: 100%; height: 100%; border-radius: var(--radius-ctl); background: var(--accent); transform-origin: center; }
 .side-nav .side-a { z-index: 1; }
 .side-nav .side-a[data-active="true"], .side-nav .side-a[data-active="true"]:hover { color: #fff; background: transparent; box-shadow: none; }

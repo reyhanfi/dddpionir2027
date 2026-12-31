@@ -17,6 +17,7 @@ interface CameraCaptureProps {
   preferredFacing?: 'environment' | 'user';
   imageFormat?: 'image/jpeg' | 'image/webp';
   aspectRatio?: 'square';
+  autoStart?: boolean;
 }
 
 export const CameraCapture: React.FC<CameraCaptureProps> = ({
@@ -27,6 +28,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   preferredFacing = 'environment',
   imageFormat = 'image/jpeg',
   aspectRatio,
+  autoStart = false,
 }) => {
   const isSquare = aspectRatio === 'square';
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -130,6 +132,13 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
       if (requestId === cameraRequest.current) setStarting(false);
     }
   };
+
+  useEffect(() => {
+    if (!autoStart || photoUrl || cameraActive || starting || errorMsg) return;
+    void startLiveCamera(preferredFacing);
+    // Only auto-open once per idle/capture cycle; errors stop automatic retries.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart, photoUrl, cameraActive, starting, errorMsg]);
 
   const handleToggleFacing = () => {
     const next = facingMode === 'environment' ? 'user' : 'environment';
@@ -296,27 +305,29 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 : preferredFacing === 'user' ? 'Ambil foto wajah untuk absen hari ini' : 'Ambil Foto Kondisi Alat'}
           </p>
 
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              disabled={starting || compressing}
-              onClick={() => startLiveCamera(preferredFacing)}
-              className="btn btn-primary btn-sm"
-            >
-              <Camera className="w-3.5 h-3.5" />
-              Buka Kamera
-            </button>
+          {!autoStart && (
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                disabled={starting || compressing}
+                onClick={() => startLiveCamera(preferredFacing)}
+                className="btn btn-primary btn-sm"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                Buka Kamera
+              </button>
 
-            <button
-              type="button"
-              disabled={starting || compressing}
-              onClick={() => galleryInputRef.current?.click()}
-              className="btn btn-secondary btn-sm"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              Galeri
-            </button>
-          </div>
+              <button
+                type="button"
+                disabled={starting || compressing}
+                onClick={() => galleryInputRef.current?.click()}
+                className="btn btn-secondary btn-sm"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                Galeri
+              </button>
+            </div>
+          )}
 
           {errorMsg && (
             <div className="text-left p-2.5 rounded-[12px] bg-[var(--warn-bg)] text-[11px] text-[var(--warn-ink)] space-y-1.5">
@@ -324,13 +335,24 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
                 <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
                 <span>{errorMsg}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => nativeCameraInputRef.current?.click()}
-                className="underline font-semibold cursor-pointer"
-              >
-                Coba Kamera Bawaan HP
-              </button>
+              <div className="flex flex-wrap items-center gap-3">
+                {autoStart && (
+                  <button
+                    type="button"
+                    onClick={() => { setErrorMsg(null); }}
+                    className="underline font-semibold cursor-pointer"
+                  >
+                    Coba Lagi
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => nativeCameraInputRef.current?.click()}
+                  className="underline font-semibold cursor-pointer"
+                >
+                  Coba Kamera Bawaan HP
+                </button>
+              </div>
             </div>
           )}
         </div>

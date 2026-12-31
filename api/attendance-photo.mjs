@@ -156,11 +156,11 @@ export function createAttendanceHandler({ env = process.env, fetchImpl = fetch, 
       if (typeof photoUrl !== 'string' || photoUrl.length > 2800000 || !/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(photoUrl)) throw fail(400, 'Foto harus berformat WebP.');
       const bytes = Buffer.from(photoUrl.split(',')[1], 'base64');
       if (bytes.length < 20 || bytes.length > MAX_BYTES || bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP' || bytes.readUInt32LE(4) + 8 !== bytes.length) throw fail(400, 'File WebP tidak valid atau terlalu besar.');
-      const existing = await database(`attendance_entries?player_id=eq.${encodeURIComponent(playerId)}&day=eq.${day}&select=photo_drive_id&limit=1`);
-      if (existing?.length) return json(res, 200, { saved: true, alreadyPresent: true });
+      const existing = await database(`attendance_entries?player_id=eq.${encodeURIComponent(playerId)}&day=eq.${day}&select=slot`);
+      if ((existing?.length || 0) >= 3) throw fail(409, 'Batas 3 foto absen per hari sudah tercapai.');
       const accessToken = await googleToken();
       const boundary = `ddd_${crypto.randomUUID()}`;
-      const metadata = { name: `${day}_${subdivision}_${playerId}.webp`, parents: [env.GOOGLE_DRIVE_FOLDER_ID], mimeType: 'image/webp', appProperties: { source: 'ddd-attendance', playerId, day, subdivision } };
+      const metadata = { name: `${day}_${subdivision}_${playerId}_${crypto.randomUUID()}.webp`, parents: [env.GOOGLE_DRIVE_FOLDER_ID], mimeType: 'image/webp', appProperties: { source: 'ddd-attendance', playerId, day, subdivision } };
       const payload = Buffer.concat([
         Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: image/webp\r\n\r\n`),
         bytes, Buffer.from(`\r\n--${boundary}--\r\n`),
@@ -173,12 +173,12 @@ export function createAttendanceHandler({ env = process.env, fetchImpl = fetch, 
       if (!FILE_ID.test(id || '')) throw fail(502, 'Drive tidak mengembalikan ID foto yang valid.');
       try {
         const savedId = await database('rpc/submit_drive_attendance', { method: 'POST', body: JSON.stringify({ p_player_id: playerId, p_name: name.trim(), p_subdivision: subdivision, p_day: day, p_drive_id: id }) });
-        if (savedId !== id) await removeNewFile(id, accessToken);
+        if (savedId !== id) throw fail(409, 'Batas 3 foto absen per hari sudah tercapai.');
       } catch (err) {
         // Check whether a timed-out commit actually succeeded before removing its photo.
         try {
-          const committed = await database(`attendance_entries?player_id=eq.${encodeURIComponent(playerId)}&day=eq.${day}&select=photo_drive_id&limit=1`);
-          if (committed?.[0]?.photo_drive_id === id) return json(res, 200, { saved: true });
+          const committed = await database(`attendance_entries?player_id=eq.${encodeURIComponent(playerId)}&day=eq.${day}&select=photo_drive_id`);
+          if (committed?.some?.(row => row.photo_drive_id === id)) return json(res, 200, { saved: true });
           await removeNewFile(id, accessToken);
         } catch { /* Unknown commit state: preserve the file rather than break an attendance entry. */ }
         throw err;

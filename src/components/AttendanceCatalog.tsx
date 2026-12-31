@@ -2,7 +2,7 @@ import { ProtectedPhoto } from './ProtectedPhoto';
 import { useModalMotion } from './useModalMotion';
 import React, { useEffect, useRef, useState } from 'react';
 import { Camera, ChevronLeft, ChevronRight, X } from 'lucide-react';
-import { DailyCompletion } from '../utils/daily';
+import { DailyCompletion, completionKey } from '../utils/daily';
 import { SUBDIVISION_META } from '../utils/labels';
 import { CatalogSkeleton } from './Skeleton';
 import { prefetchPrivatePhoto } from '../lib/privatePhotos';
@@ -156,7 +156,7 @@ export function AttendanceCatalog({ entries, date, playerId, loading, error }: {
 
             return (
               <article
-                key={`${entry.playerId}-${entry.day}`}
+                key={completionKey(entry)}
                 className={`locket-card${isActive ? ' is-active' : ''}${dragging && isActive ? ' is-dragging' : ''}`}
                 aria-hidden={!isActive}
                 style={{
@@ -217,7 +217,7 @@ export function AttendanceCatalog({ entries, date, playerId, loading, error }: {
               <div className="locket-dots" role="tablist" aria-label="Pilih foto">
                 {filtered.map((entry, index) => (
                   <button
-                    key={`${entry.playerId}-${entry.day}-dot`}
+                    key={`${completionKey(entry)}-dot`}
                     type="button"
                     role="tab"
                     aria-selected={index === safeIndex}

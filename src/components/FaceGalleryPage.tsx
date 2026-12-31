@@ -5,7 +5,7 @@ import { ProtectedPhoto } from './ProtectedPhoto';
 import { useModalMotion } from './useModalMotion';
 import { CatalogSkeleton } from './Skeleton';
 import { SUBDIVISIONS, SUBDIVISION_META } from '../utils/labels';
-import { DailyCompletion } from '../utils/daily';
+import { DailyCompletion, completionKey } from '../utils/daily';
 import { prefetchPrivatePhoto } from '../lib/privatePhotos';
 import { Subdivision } from '../types';
 
@@ -137,7 +137,7 @@ export function FaceGalleryPage({ onBack }: FaceGalleryPageProps) {
                 const unavailable = failedPhotos.has(entry.photoUrl);
                 return (
                   <button
-                    key={`${entry.playerId}-${entry.day}`}
+                    key={completionKey(entry)}
                     type="button"
                     className="face-gallery-card"
                     disabled={unavailable}

@@ -2,7 +2,7 @@ import { hasSignedInProfile, requireSignedInProfile } from '../utils/access';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { readLocalAttendance, saveLocalAttendance } from '../lib/attendanceStorage';
-import { DailyCompletion, DailyPlayer, dayKey, validateAttendance, resolveAttendanceNames } from '../utils/daily';
+import { DailyCompletion, DailyPlayer, dayKey, validateAttendance, validateDailyPhotoLimit, dailyPhotoCount, resolveAttendanceNames } from '../utils/daily';
 import { Subdivision } from '../types';
 import { useAccount } from './AccountContext';
 
@@ -62,7 +62,7 @@ export function useDailyStore() {
         const photoRevision = Date.now();
         const people = p.map(row => ({ id: row.id, name: row.name }));
         setPlayers(people);
-        setCompletions(resolveAttendanceNames(people, c.map(row => ({ playerId: row.player_id, day: row.day, name: row.name, subdivision: row.subdivision,
+        setCompletions(resolveAttendanceNames(people, c.map(row => ({ id: row.id, playerId: row.player_id, day: row.day, slot: row.slot, name: row.name, subdivision: row.subdivision,
           photoUrl: row.photo_drive_id ? `/api/attendance-photo?id=${encodeURIComponent(row.photo_drive_id)}&v=${photoRevision}` : `storage://attendance-photos/${row.photo_path}` }))));
       } else {
         const entries = await readLocalAttendance();
@@ -100,11 +100,13 @@ export function useDailyStore() {
     name = account.profile?.name ?? name;
     subdivision = account.profile?.subdivision ?? subdivision;
     validateAttendance(name, subdivision, photoUrl, day);
-    if (completions.some(c => c.playerId === player.id && c.day === day)) throw new Error('Kamu sudah absen hari ini.');
+    const profile = { ...player, name: name.trim(), subdivision };
+    const usedSlots = dailyPhotoCount(completions, profile.id, day);
+    validateDailyPhotoLimit(usedSlots);
+    const slot = usedSlots + 1;
     savingRef.current = true;
     setSaving(true);
     try {
-      const profile = { ...player, name: name.trim(), subdivision };
       // Persist identity before the photo, so a storage failure cannot orphan the participant.
       try { localStorage.setItem(KEY, JSON.stringify(profile)); }
       catch { throw new Error('Izinkan penyimpanan browser agar identitas dan streak kamu tetap tersimpan.'); }
@@ -120,7 +122,7 @@ export function useDailyStore() {
         if (!response.ok || !result.saved) throw new Error(result.error || 'Foto belum tersimpan di Drive. Coba lagi.');
       } else if (supabase) {
         const bytes = Uint8Array.from(atob(photoUrl.split(',')[1]), char => char.charCodeAt(0));
-        const path = `${profile.id}/${day}.webp`;
+        const path = `${profile.id}/${day}${slot > 1 ? `-${slot}` : ''}.webp`;
         const uploaded = await supabase.storage.from('attendance-photos').upload(path, new Blob([bytes], { type: 'image/webp' }), { contentType: 'image/webp', upsert: false });
         // A previous successful upload can be reused if the final RPC had failed.
         if (uploaded.error && !/already exists|duplicate/i.test(uploaded.error.message)) throw new Error('Foto gagal diunggah. Periksa koneksi dan setup attendance.sql, lalu coba lagi.');
@@ -128,7 +130,7 @@ export function useDailyStore() {
         const result = await supabase.rpc('submit_attendance', { p_player_id: profile.id, p_name: profile.name, p_subdivision: subdivision, p_day: day, p_photo_path: path });
         if (result.error) throw new Error('Absen belum tersimpan ke server. Coba lagi; jika hari berganti, buka absen hari ini.');
       } else {
-        await saveLocalAttendance({ playerId: profile.id, day, name: profile.name, subdivision, photoUrl });
+        await saveLocalAttendance({ id: `${profile.id}-${day}-${slot}`, playerId: profile.id, day, slot, name: profile.name, subdivision, photoUrl });
       }
       setPlayer(profile);
       try { localStorage.setItem('ddd_attendance_updated', String(Date.now())); } catch { /* Identity is already saved. */ }

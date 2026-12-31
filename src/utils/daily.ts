@@ -1,7 +1,14 @@
 import { Equipment, EquipmentLoan, Subdivision } from '../types';
 
 export interface DailyPlayer { id: string; name: string }
-export interface DailyCompletion { playerId: string; day: string; photoUrl: string; name: string; subdivision: Subdivision }
+export const MAX_DAILY_PHOTOS = 3;
+export interface DailyCompletion { id?: string; playerId: string; day: string; slot?: number; photoUrl: string; name: string; subdivision: Subdivision }
+export function completionKey(entry: DailyCompletion): string {
+  return entry.id || `${entry.playerId}-${entry.day}-${entry.slot ?? entry.photoUrl}`;
+}
+export function dailyPhotoCount(entries: DailyCompletion[], playerId: string, day: string): number {
+  return entries.filter(entry => entry.playerId === playerId && entry.day === day).length;
+}
 export function resolveAttendanceNames(players: DailyPlayer[], completions: DailyCompletion[]): DailyCompletion[] {
   const names = new Map(players.map(player => [player.id, player.name]));
   return completions.map(entry => ({ ...entry, name: names.get(entry.playerId) ?? entry.name }));
@@ -47,6 +54,10 @@ export function validateAttendance(name: string, subdivision: string, photoUrl: 
   if (!['DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL'].includes(subdivision)) throw new Error('Pilih subdivisi kamu.');
   if (!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(photoUrl)) throw new Error('Ambil atau unggah foto wajah sebelum mengirim absen (format WebP).');
   if (photoUrl.length > 2800000) throw new Error('Foto terlalu besar. Ambil ulang dengan ukuran lebih kecil.');
+}
+
+export function validateDailyPhotoLimit(used: number) {
+  if (used >= MAX_DAILY_PHOTOS) throw new Error(`Batas ${MAX_DAILY_PHOTOS} foto absen per hari sudah tercapai.`);
 }
 
 export function streakRanking(players: DailyPlayer[], completions: DailyCompletion[], start: string, today: string) {

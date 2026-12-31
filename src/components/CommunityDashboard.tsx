@@ -10,7 +10,7 @@ import { AttendanceCatalog } from './AttendanceCatalog';
 import { RankingsSkeleton, StreakSkeleton } from './Skeleton';
 import { SUBDIVISIONS, SUBDIVISION_META } from '../utils/labels';
 import { Subdivision } from '../types';
-import { dayKey, streakRanking, streakStats, weekStart } from '../utils/daily';
+import { dayKey, streakRanking, streakStats, weekStart, dailyPhotoCount, MAX_DAILY_PHOTOS } from '../utils/daily';
 
 interface CommunityDashboardProps {
   onSeeAllPhotos?: () => void;
@@ -30,7 +30,8 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
   const start = weekStart(today);
   const myDays = daily.completions.filter(c => c.playerId === daily.player.id).map(c => c.day);
   const stats = streakStats(myDays, today);
-  const done = myDays.includes(today);
+  const todayPhotos = dailyPhotoCount(daily.completions, daily.player.id, today);
+  const done = todayPhotos >= MAX_DAILY_PHOTOS;
   const streaks = streakRanking(daily.players, daily.completions, start, today);
 
   useEffect(() => {
@@ -51,6 +52,7 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
         {daily.loading || (account.loading && !account.profile) ? <StreakSkeleton /> : <>
           <div className="streak-heading"><Flame size={20} /><span>Streak kamu</span></div>
           <div className="streak-number">{stats.current}<span>hari</span></div>
+          <span className="streak-photo-count">{todayPhotos}/{MAX_DAILY_PHOTOS} foto hari ini</span>
           <button
             className="daily-play"
             disabled={daily.loading || account.loading || daily.saving || done || Boolean(daily.error)}
@@ -64,10 +66,12 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
             {daily.loading || account.loading
               ? 'Memuat…'
               : done
-                ? 'Sudah absen'
+                ? `Sudah absen (${MAX_DAILY_PHOTOS}/${MAX_DAILY_PHOTOS})`
                 : isSupabaseConfigured && !account.user
                   ? 'Masuk untuk absen'
-                  : 'Nyalakan streak'}
+                  : todayPhotos > 0
+                    ? `Tambah foto (${todayPhotos}/${MAX_DAILY_PHOTOS})`
+                    : 'Nyalakan streak'}
             {!done && <ArrowRight size={16} />}
           </button>
         </>}

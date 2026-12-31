@@ -11,13 +11,14 @@ const body = { playerId: 'spoofed-id', name: 'Spoofed', subdivision: 'DOKUM', da
 const response = (value, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
 function res() { return { statusCode: 0, headers: {}, setHeader(key, value) { this.headers[key] = value; }, end(value) { this.body = value; } }; }
 function req(overrides = {}) { return { method: 'POST', headers: { authorization: 'Bearer user-token', host: 'ddd.test', origin: 'https://ddd.test' }, body, ...overrides }; }
-function setup({ commitFails = false, existing = false, folder = 'folder-123', serverEnv = env, databaseError = null, trashed = false } = {}) {
+function setup({ commitFails = false, existing = false, existingCount = null, folder = 'folder-123', serverEnv = env, databaseError = null, trashed = false } = {}) {
   const calls = [];
+  const count = existingCount ?? (existing ? 1 : 0);
   const fetchImpl = async (url, options = {}) => {
     calls.push({ url, ...options });
     if (url.endsWith('/auth/v1/user')) return response({ id: userId });
     if (url.includes('/member_profiles?')) return response([{ id: userId, name: 'Ayu', subdivision: 'DESIGN' }]);
-    if (url.includes('/attendance_entries?')) return databaseError ? response(databaseError.body, databaseError.status) : response(existing ? [{ photo_drive_id: driveId }] : []);
+    if (url.includes('/attendance_entries?')) return databaseError ? response(databaseError.body, databaseError.status) : response(Array.from({ length: count }, () => ({ photo_drive_id: driveId, slot: 1 })));
     if (url.includes('oauth2.googleapis.com/token')) return response({ access_token: 'google-token', expires_in: 3600 });
     if (url.includes('upload/drive')) return response({ id: driveId });
     if (url.includes('/rpc/submit_drive_attendance')) return commitFails ? response({ error: 'db unavailable' }, 503) : response(driveId);
@@ -57,10 +58,16 @@ test('JPEG disguised as WebP is rejected', async () => {
   const { handler, calls } = setup(); const result = res(); await handler(req({ body: { ...body, photoUrl: `data:image/webp;base64,${Buffer.from('not a webp photo at all').toString('base64')}` } }), result);
   assert.equal(result.statusCode, 400); assert.ok(!calls.some(c => c.url.includes('upload/drive')));
 });
-test('duplicate attendance does not upload another Drive file', async () => {
+test('a second attendance photo on the same day is uploaded to Drive', async () => {
   const { handler, calls } = setup({ existing: true }); const result = res(); await handler(req(), result);
-  assert.equal(result.statusCode, 200); assert.equal(JSON.parse(result.body).alreadyPresent, true);
-  assert.ok(!calls.some(c => c.url.includes('googleapis.com')));
+  assert.equal(result.statusCode, 200); assert.equal(JSON.parse(result.body).saved, true);
+  assert.ok(calls.some(c => c.url.includes('upload/drive')));
+});
+test('attendance photo upload is capped at 3 per day', async () => {
+  const { handler, calls } = setup({ existingCount: 3 }); const result = res(); await handler(req(), result);
+  assert.equal(result.statusCode, 409);
+  assert.match(JSON.parse(result.body).error, /Batas 3 foto/);
+  assert.ok(!calls.some(c => c.url.includes('upload/drive')));
 });
 test('a failed database commit cleans up only the newly created Drive file', async () => {
   const { handler, calls } = setup({ commitFails: true }); const result = res(); await handler(req(), result);

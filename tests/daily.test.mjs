@@ -6,7 +6,7 @@ import ts from 'typescript';
 const { outputText } = ts.transpileModule(readFileSync(new URL('../src/utils/daily.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },
 });
-const { dayKey, shiftDay, weekStart, streakStats, validateAttendance, streakRanking, ownerRanking, resolveAttendanceNames } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { dayKey, shiftDay, weekStart, streakStats, validateAttendance, validateDailyPhotoLimit, dailyPhotoCount, streakRanking, ownerRanking, resolveAttendanceNames, MAX_DAILY_PHOTOS } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
 test('nama katalog mengikuti UID profil tanpa mencampur akun bernama sama', () => {
   const players = [{ id: 'a', name: 'Nama Baru' }, { id: 'b', name: 'Nama Lama' }];
@@ -67,6 +67,21 @@ test('pemilik digabung, pengembalian tetap dihitung, batas WIB dan duplikat disa
   assert.equal(result[0].name, 'Ayu Putri');
   assert.equal(result[0].score, 2);
   assert.equal(result[0].items.size, 2);
+});
+
+test('maksimal 3 foto absen per akun per hari', () => {
+  const entries = [
+    { playerId: 'a', day: '2027-01-01', slot: 1 },
+    { playerId: 'a', day: '2027-01-01', slot: 2 },
+    { playerId: 'a', day: '2027-01-01', slot: 3 },
+    { playerId: 'a', day: '2026-12-31', slot: 1 },
+    { playerId: 'b', day: '2027-01-01', slot: 1 },
+  ];
+  assert.equal(MAX_DAILY_PHOTOS, 3);
+  assert.equal(dailyPhotoCount(entries, 'a', '2027-01-01'), 3);
+  assert.equal(dailyPhotoCount(entries, 'a', '2026-12-31'), 1);
+  assert.doesNotThrow(() => validateDailyPhotoLimit(2));
+  assert.throws(() => validateDailyPhotoLimit(3), /Batas 3 foto/);
 });
 
 test('absen wajib nama, subdivisi valid, foto WebP, dan tanggal hari ini', () => {

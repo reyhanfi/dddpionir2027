@@ -702,10 +702,18 @@ html { scrollbar-gutter: stable; }
   color: var(--ink-3);
   margin-bottom: 6px;
 }
-.month-cal-grid {
+.month-cal-weeks {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.month-cal-week {
+  position: relative;
+}
+.month-cal-week-cells {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
+  gap: 2px;
 }
 .month-cal-cell {
   position: relative;
@@ -713,9 +721,8 @@ html { scrollbar-gutter: stable; }
   flex-direction: column;
   align-items: center;
   justify-content: flex-start;
-  gap: 4px;
-  min-height: 48px;
-  padding: 6px 4px;
+  min-height: calc(36px + var(--cal-lanes, 1) * 10px);
+  padding: 5px 2px 6px;
   border-radius: 12px;
   border: 1px solid transparent;
   background: transparent;
@@ -749,37 +756,57 @@ html { scrollbar-gutter: stable; }
   color: #fff;
   font-weight: 700;
 }
-.month-cal-dots {
+.month-cal-bars {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 34px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  row-gap: 3px;
+  pointer-events: none;
+}
+.month-cal-bar {
+  height: 6px;
+  border-radius: 0;
+  margin: 0;
+  background: var(--accent);
+  color: transparent;
+  overflow: hidden;
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 6px;
 }
-.month-cal-dots i {
-  display: block;
-  width: 5px;
-  height: 5px;
-  border-radius: 999px;
-}
-.month-cal-dots i.is-booking {
-  background: var(--accent);
-}
-.month-cal-dots i.is-loan {
-  background: var(--warn);
-}
-.month-cal-chips {
+.month-cal-bar > span {
   display: none;
 }
+.month-cal-bar.is-start {
+  margin-left: 8px;
+  border-top-left-radius: 999px;
+  border-bottom-left-radius: 999px;
+}
+.month-cal-bar.is-end {
+  margin-right: 8px;
+  border-top-right-radius: 999px;
+  border-bottom-right-radius: 999px;
+}
+.month-cal-bar.is-tone-0 { background: var(--accent); }
+.month-cal-bar.is-tone-1 { background: #3b6fd8; }
+.month-cal-bar.is-tone-2 { background: #1d8a72; }
+.month-cal-bar.is-tone-3 { background: #7b4ec2; }
+.month-cal-bar.is-loan { background: var(--warn); }
 @media (min-width: 640px) {
   .month-cal-card {
     padding: 20px;
   }
-  .month-cal-grid {
+  .month-cal-weeks {
+    gap: 6px;
+  }
+  .month-cal-week-cells {
     gap: 6px;
   }
   .month-cal-cell {
-    align-items: stretch;
-    min-height: 76px;
+    align-items: flex-end;
+    min-height: calc(44px + var(--cal-lanes, 1) * 23px);
     padding: 6px;
     border-color: var(--line);
     background: var(--page);
@@ -789,44 +816,41 @@ html { scrollbar-gutter: stable; }
     background: transparent;
   }
   .month-cal-num {
-    align-self: flex-end;
     width: 24px;
     height: 24px;
     font-size: 12px;
   }
-  .month-cal-dots {
-    display: none;
+  .month-cal-bars {
+    top: 34px;
+    row-gap: 4px;
   }
-  .month-cal-chips {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-  }
-  .month-cal-chip {
-    display: block;
-    padding: 2px 5px;
-    border-radius: 6px;
-    background: var(--accent);
+  .month-cal-bar {
+    height: 19px;
+    padding: 0 6px;
     color: #fff;
+  }
+  .month-cal-bar > span {
+    display: block;
     font-size: 10px;
     font-weight: 600;
-    line-height: 1.3;
+    line-height: 1;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    text-align: left;
   }
-  .month-cal-chip.is-loan {
+  .month-cal-bar.is-start {
+    margin-left: 6px;
+    border-top-left-radius: 6px;
+    border-bottom-left-radius: 6px;
+  }
+  .month-cal-bar.is-end {
+    margin-right: 6px;
+    border-top-right-radius: 6px;
+    border-bottom-right-radius: 6px;
+  }
+  .month-cal-bar.is-loan {
     background: var(--warn-bg);
     color: var(--warn-ink);
-  }
-  .month-cal-more {
-    font-size: 10px;
-    font-weight: 700;
-    color: var(--ink-3);
-    text-align: left;
-    padding-left: 2px;
   }
 }
 .see-all-wrap { display: flex; justify-content: center; margin-top: 14px; }

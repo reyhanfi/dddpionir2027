@@ -98,6 +98,23 @@ interface DayEvent {
   booking?: EquipmentBooking;
 }
 
+interface WeekSpan {
+  id: string;
+  type: 'BOOKING' | 'LOAN';
+  equipmentId: string;
+  label: string;
+  toneIndex: number;
+  startCol: number; // 0..6
+  endCol: number;   // 0..6 inclusive
+  lane: number;
+  startsHere: boolean;
+  endsHere: boolean;
+  booking?: EquipmentBooking;
+}
+
+const MAX_VISIBLE_LANES = 3;
+const BAR_TONES = ['is-tone-0', 'is-tone-1', 'is-tone-2', 'is-tone-3'];
+
 export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
   store,
   preselectEquipmentId,
@@ -146,8 +163,8 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
     setOwnerFilter('ALL');
   };
 
-  // Build full-month grid (Monday–Sunday)
-  const monthCells = useMemo(() => {
+  // Build full-month grid grouped into weeks (Monday–Sunday)
+  const monthWeeks = useMemo(() => {
     const year = viewMonth.getFullYear();
     const month = viewMonth.getMonth();
     const firstDay = new Date(year, month, 1);
@@ -155,14 +172,60 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
     const leadingBlanks = (firstDay.getDay() + 6) % 7; // Monday = 0
     const totalCells = Math.ceil((leadingBlanks + daysInMonth) / 7) * 7;
 
-    return Array.from({ length: totalCells }, (_, idx) => {
+    const flat = Array.from({ length: totalCells }, (_, idx) => {
       const dayNumber = idx - leadingBlanks + 1;
       if (dayNumber < 1 || dayNumber > daysInMonth) return null;
       return new Date(year, month, dayNumber);
     });
+
+    const weeks: (Date | null)[][] = [];
+    for (let i = 0; i < flat.length; i += 7) {
+      weeks.push(flat.slice(i, i + 7));
+    }
+    return weeks;
   }, [viewMonth]);
 
-  // Map dayKey -> events overlapping that day
+  const monthCells = useMemo(() => monthWeeks.flat(), [monthWeeks]);
+
+  const equipmentToneById = useMemo(() => {
+    const map = new Map<string, number>();
+    store.equipment.forEach((eq, idx) => map.set(eq.id, idx % BAR_TONES.length));
+    return map;
+  }, [store.equipment]);
+
+  // All filtered events (bookings + active loans) for spanning bars
+  const allFilteredEvents = useMemo<DayEvent[]>(() => {
+    const list: DayEvent[] = [];
+    for (const bk of store.bookings) {
+      if (!visibleEquipmentIds.has(bk.equipmentId)) continue;
+      list.push({
+        id: `bk-${bk.id}`,
+        type: 'BOOKING',
+        equipmentId: bk.equipmentId,
+        title: bk.purpose,
+        person: bk.bookerName,
+        startAt: bk.startAt,
+        endAt: bk.endAt,
+        booking: bk,
+      });
+    }
+    for (const ln of store.loans) {
+      if (ln.status !== 'BORROWED' || !visibleEquipmentIds.has(ln.equipmentId)) continue;
+      list.push({
+        id: `ln-${ln.id}`,
+        type: 'LOAN',
+        equipmentId: ln.equipmentId,
+        title: 'Sedang dipinjam',
+        person: ln.borrowerName,
+        startAt: ln.pickedUpAt,
+        endAt: ln.dueReturnAt,
+      });
+    }
+    list.sort((a, b) => a.startAt.localeCompare(b.startAt) || b.endAt.localeCompare(a.endAt));
+    return list;
+  }, [store.bookings, store.loans, visibleEquipmentIds]);
+
+  // Map dayKey -> events overlapping that day (for selected-day list below)
   const eventsByDay = useMemo(() => {
     const map = new Map<string, DayEvent[]>();
     const DAY_MS = 24 * 60 * 60 * 1000;
@@ -171,44 +234,88 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
       if (!day) continue;
       const dayStartMs = day.getTime();
       const dayEndMs = dayStartMs + DAY_MS;
-      const events: DayEvent[] = [];
-
-      for (const bk of store.bookings) {
-        if (!visibleEquipmentIds.has(bk.equipmentId)) continue;
-        if (!overlapsDay(bk.startAt, bk.endAt, dayStartMs, dayEndMs)) continue;
-        events.push({
-          id: `bk-${bk.id}`,
-          type: 'BOOKING',
-          equipmentId: bk.equipmentId,
-          title: bk.purpose,
-          person: bk.bookerName,
-          startAt: bk.startAt,
-          endAt: bk.endAt,
-          booking: bk,
-        });
-      }
-
-      for (const ln of store.loans) {
-        if (ln.status !== 'BORROWED' || !visibleEquipmentIds.has(ln.equipmentId)) continue;
-        if (!overlapsDay(ln.pickedUpAt, ln.dueReturnAt, dayStartMs, dayEndMs)) continue;
-        events.push({
-          id: `ln-${ln.id}`,
-          type: 'LOAN',
-          equipmentId: ln.equipmentId,
-          title: 'Sedang dipinjam',
-          person: ln.borrowerName,
-          startAt: ln.pickedUpAt,
-          endAt: ln.dueReturnAt,
-        });
-      }
-
+      const events = allFilteredEvents.filter((ev) =>
+        overlapsDay(ev.startAt, ev.endAt, dayStartMs, dayEndMs)
+      );
       if (events.length > 0) {
-        events.sort((a, b) => a.startAt.localeCompare(b.startAt));
         map.set(dateKey(day), events);
       }
     }
     return map;
-  }, [monthCells, store.bookings, store.loans, visibleEquipmentIds]);
+  }, [monthCells, allFilteredEvents]);
+
+  // Compute connected horizontal spans per week row
+  const weekSpans = useMemo(() => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    return monthWeeks.map((week) => {
+      const candidates: Omit<WeekSpan, 'lane'>[] = [];
+
+      for (const ev of allFilteredEvents) {
+        const sMs = parseDateSafe(ev.startAt).getTime();
+        const eMs = parseDateSafe(ev.endAt).getTime();
+        if (Number.isNaN(sMs) || Number.isNaN(eMs)) continue;
+
+        let startCol = -1;
+        let endCol = -1;
+        for (let col = 0; col < 7; col++) {
+          const day = week[col];
+          if (!day) continue;
+          const dayStartMs = day.getTime();
+          if (overlapsDay(ev.startAt, ev.endAt, dayStartMs, dayStartMs + DAY_MS)) {
+            if (startCol === -1) startCol = col;
+            endCol = col;
+          }
+        }
+        if (startCol === -1 || endCol === -1) continue;
+
+        const firstDay = week[startCol]!;
+        const lastDay = week[endCol]!;
+        const startsHere = sMs >= firstDay.getTime();
+        const endsHere = eMs <= lastDay.getTime() + DAY_MS;
+        const eq = equipmentById.get(ev.equipmentId);
+
+        candidates.push({
+          id: ev.id,
+          type: ev.type,
+          equipmentId: ev.equipmentId,
+          label: eq?.name ?? ev.person,
+          toneIndex: equipmentToneById.get(ev.equipmentId) ?? 0,
+          startCol,
+          endCol,
+          startsHere,
+          endsHere,
+          booking: ev.booking,
+        });
+      }
+
+      candidates.sort(
+        (a, b) => a.startCol - b.startCol || (b.endCol - b.startCol) - (a.endCol - a.startCol)
+      );
+
+      // Assign lanes so overlapping bars stack neatly without colliding
+      const laneEndCol: number[] = [];
+      const spans: WeekSpan[] = [];
+      let hiddenCount = 0;
+
+      for (const item of candidates) {
+        let lane = laneEndCol.findIndex((end) => end < item.startCol);
+        if (lane === -1) {
+          lane = laneEndCol.length;
+          laneEndCol.push(item.endCol);
+        } else {
+          laneEndCol[lane] = item.endCol;
+        }
+        if (lane < MAX_VISIBLE_LANES) {
+          spans.push({ ...item, lane });
+        } else {
+          hiddenCount++;
+        }
+      }
+
+      const laneCount = Math.min(laneEndCol.length, MAX_VISIBLE_LANES);
+      return { spans, laneCount, hiddenCount };
+    });
+  }, [monthWeeks, allFilteredEvents, equipmentById, equipmentToneById]);
 
   const selectedKey = dateKey(selectedDate);
   const selectedEvents = eventsByDay.get(selectedKey) ?? [];
@@ -347,61 +454,68 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
               ))}
             </div>
 
-            <div className="month-cal-grid" role="grid" aria-label={formatMonthLabel(viewMonth)}>
-              {monthCells.map((day, idx) => {
-                if (!day) {
-                  return <div key={`blank-${idx}`} className="month-cal-cell is-empty" aria-hidden="true" />;
-                }
-                const key = dateKey(day);
-                const dayEvents = eventsByDay.get(key) ?? [];
-                const isToday = key === todayKey;
-                const isSelected = key === selectedKey;
-                const hasBooking = dayEvents.some((ev) => ev.type === 'BOOKING');
-                const hasLoan = dayEvents.some((ev) => ev.type === 'LOAN');
-
+            <div className="month-cal-weeks" role="grid" aria-label={formatMonthLabel(viewMonth)}>
+              {monthWeeks.map((week, weekIdx) => {
+                const { spans, laneCount } = weekSpans[weekIdx];
                 return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setSelectedDate(day)}
-                    aria-pressed={isSelected}
-                    aria-label={`${day.toLocaleDateString('id-ID', {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    })}${dayEvents.length ? `, ${dayEvents.length} jadwal` : ''}`}
-                    className={`month-cal-cell${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
+                  <div
+                    key={`week-${weekIdx}`}
+                    className="month-cal-week"
+                    style={{ '--cal-lanes': Math.max(laneCount, 1) } as React.CSSProperties}
+                    role="row"
                   >
-                    <span className="month-cal-num">{day.getDate()}</span>
-
-                    {/* Mobile dots */}
-                    {(hasBooking || hasLoan) && (
-                      <span className="month-cal-dots" aria-hidden="true">
-                        {hasBooking && <i className="is-booking" />}
-                        {hasLoan && <i className="is-loan" />}
-                      </span>
-                    )}
-
-                    {/* Desktop compact labels */}
-                    {dayEvents.length > 0 && (
-                      <span className="month-cal-chips" aria-hidden="true">
-                        {dayEvents.slice(0, 2).map((ev) => {
-                          const eq = equipmentById.get(ev.equipmentId);
+                    <div className="month-cal-week-cells">
+                      {week.map((day, colIdx) => {
+                        if (!day) {
                           return (
-                            <span
-                              key={ev.id}
-                              className={`month-cal-chip${ev.type === 'LOAN' ? ' is-loan' : ''}`}
-                            >
-                              {eq?.name ?? ev.person}
-                            </span>
+                            <div
+                              key={`blank-${weekIdx}-${colIdx}`}
+                              className="month-cal-cell is-empty"
+                              aria-hidden="true"
+                            />
                           );
-                        })}
-                        {dayEvents.length > 2 && (
-                          <span className="month-cal-more">+{dayEvents.length - 2}</span>
-                        )}
-                      </span>
+                        }
+                        const key = dateKey(day);
+                        const dayEvents = eventsByDay.get(key) ?? [];
+                        const isToday = key === todayKey;
+                        const isSelected = key === selectedKey;
+
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setSelectedDate(day)}
+                            aria-pressed={isSelected}
+                            aria-label={`${day.toLocaleDateString('id-ID', {
+                              day: 'numeric',
+                              month: 'long',
+                              year: 'numeric',
+                            })}${dayEvents.length ? `, ${dayEvents.length} jadwal` : ''}`}
+                            className={`month-cal-cell${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`}
+                          >
+                            <span className="month-cal-num">{day.getDate()}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {spans.length > 0 && (
+                      <div className="month-cal-bars" aria-hidden="true">
+                        {spans.map((span) => (
+                          <div
+                            key={`${weekIdx}-${span.id}`}
+                            className={`month-cal-bar${span.type === 'LOAN' ? ' is-loan' : ` ${BAR_TONES[span.toneIndex]}`}${span.startsHere ? ' is-start' : ''}${span.endsHere ? ' is-end' : ''}`}
+                            style={{
+                              gridColumn: `${span.startCol + 1} / ${span.endCol + 2}`,
+                              gridRow: span.lane + 1,
+                            }}
+                          >
+                            <span>{span.label}</span>
+                          </div>
+                        ))}
+                      </div>
                     )}
-                  </button>
+                  </div>
                 );
               })}
             </div>

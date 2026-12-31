@@ -16,6 +16,7 @@ interface CameraCaptureProps {
   onClear: () => void;
   preferredFacing?: 'environment' | 'user';
   imageFormat?: 'image/jpeg' | 'image/webp';
+  aspectRatio?: 'square';
 }
 
 export const CameraCapture: React.FC<CameraCaptureProps> = ({
@@ -25,7 +26,9 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
   onClear,
   preferredFacing = 'environment',
   imageFormat = 'image/jpeg',
+  aspectRatio,
 }) => {
+  const isSquare = aspectRatio === 'square';
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const cameraRequest = useRef(0);
@@ -138,8 +141,14 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     if (!video || video.videoWidth === 0 || video.videoHeight === 0) return;
 
     const maxWidth = 960;
-    let width = video.videoWidth;
-    let height = video.videoHeight;
+    const srcSize = Math.min(video.videoWidth, video.videoHeight);
+    const sx = isSquare ? (video.videoWidth - srcSize) / 2 : 0;
+    const sy = isSquare ? (video.videoHeight - srcSize) / 2 : 0;
+    const sw = isSquare ? srcSize : video.videoWidth;
+    const sh = isSquare ? srcSize : video.videoHeight;
+
+    let width = sw;
+    let height = sh;
     const scale = Math.min(1, maxWidth / Math.max(width, height));
     width = Math.max(1, Math.round(width * scale));
     height = Math.max(1, Math.round(height * scale));
@@ -154,7 +163,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
       ctx.translate(width, 0);
       ctx.scale(-1, 1);
     }
-    ctx.drawImage(video, 0, 0, width, height);
+    ctx.drawImage(video, sx, sy, sw, sh, 0, 0, width, height);
     const dataUrl = canvas.toDataURL(imageFormat, 0.72);
     if (!dataUrl.startsWith(`data:${imageFormat};base64,`)) {
       setErrorMsg('Browser belum mendukung konversi foto. Coba Chrome atau Safari terbaru.');
@@ -175,7 +184,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
     setErrorMsg(null);
     setCompressing(true);
     try {
-      const compressed = await compressImageFile(file, 960, 0.72, imageFormat);
+      const compressed = await compressImageFile(file, 960, 0.72, imageFormat, isSquare);
       stopStream();
       onPhotoReady(compressed);
     } catch (err) {
@@ -211,8 +220,8 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
 
       {/* State 1: Captured Photo Preview */}
       {photoUrl ? (
-        <div className="relative rounded-[14px] overflow-hidden border-2 border-[var(--accent)] bg-[var(--hero-hill)]">
-          <img src={photoUrl} alt="Preview Foto" className="w-full max-h-56 object-contain" />
+        <div className={`relative overflow-hidden border-2 border-[var(--accent)] bg-[var(--hero-hill)] ${isSquare ? 'rounded-[20px] max-w-[320px] mx-auto aspect-square' : 'rounded-[14px]'}`}>
+          <img src={photoUrl} alt="Preview Foto" className={isSquare ? 'w-full h-full object-cover' : 'w-full max-h-56 object-contain'} />
           <div className="absolute top-2 left-2 px-2.5 py-1 rounded-full bg-[var(--accent)] text-[var(--accent-ink)] text-[10px] font-semibold flex items-center gap-1 shadow-sm">
             <CheckCircle2 className="w-3 h-3" />
             Foto Siap
@@ -229,14 +238,14 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
         </div>
       ) : cameraActive ? (
         /* State 2: Live Active Camera Viewfinder */
-        <div className="rounded-[14px] overflow-hidden bg-black">
+        <div className={`overflow-hidden bg-black ${isSquare ? 'rounded-[20px] max-w-[320px] mx-auto' : 'rounded-[14px]'}`}>
           <div className="relative">
             <video
               ref={videoRef}
               autoPlay
               playsInline
               muted
-              className="w-full h-60 object-cover bg-black"
+              className={`w-full object-cover bg-black ${isSquare ? 'aspect-square' : 'h-60'}`}
               style={{ transform: facingMode === 'user' ? 'scaleX(-1)' : undefined }}
             />
             <div className="absolute top-2.5 left-2.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-sm text-white text-[10px] font-semibold">

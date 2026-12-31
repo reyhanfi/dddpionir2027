@@ -144,7 +144,7 @@ export function CommunityDashboard() {
           </>
         )}
         <fieldset disabled={daily.saving} className="attendance-camera">
-          <CameraCapture label="Foto wajah" photoUrl={photo} onPhotoReady={setPhoto} onClear={() => setPhoto('')} preferredFacing="user" imageFormat="image/webp" />
+          <CameraCapture label="Foto wajah" photoUrl={photo} onPhotoReady={setPhoto} onClear={() => setPhoto('')} preferredFacing="user" imageFormat="image/webp" aspectRatio="square" />
         </fieldset>
         {message && <p className="game-message" role="alert">{message}</p>}
         <button className="daily-play game-submit" disabled={daily.saving}>{daily.saving ? 'Menyimpan…' : 'Kirim foto'}<ArrowRight size={16} /></button>

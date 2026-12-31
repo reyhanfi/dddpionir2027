@@ -1,3 +1,5 @@
+import { ProtectedPhoto } from './ProtectedPhoto';
+import { useModalMotion } from './useModalMotion';
 import React, { useState } from 'react';
 import {
   ArrowLeft,
@@ -44,7 +46,7 @@ export const LoanHistoryPage: React.FC<LoanHistoryPageProps> = ({
       <div className="flex items-center justify-between gap-2">
         <button onClick={onBack} className="btn btn-secondary">
           <ArrowLeft className="w-3.5 h-3.5" />
-          Kembali
+          Beranda
         </button>
       </div>
 
@@ -144,8 +146,10 @@ const LoanDetailPhotosModal: React.FC<{
   loan: EquipmentLoan;
   equipment?: Equipment;
   onClose: () => void;
-}> = ({ loan, equipment, onClose }) => (
-  <div className="modal-overlay">
+}> = ({ loan, equipment, onClose: onDismiss }) => {
+  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss);
+  return (
+  <dialog {...dialogProps} className="animated-modal modal-shell modal-shell-wide" aria-label="Foto riwayat peminjaman">
     <div className="modal-sheet wide">
       <div className="modal-head">
         <div className="min-w-0">
@@ -174,7 +178,7 @@ const LoanDetailPhotosModal: React.FC<{
                 {formatDateTimeId(loan.pickedUpAt)}
               </span>
             </div>
-            <img
+            <ProtectedPhoto
               src={loan.pickupPhotoUrl}
               alt="Foto Diambil"
               className="w-full h-52 object-contain rounded-[14px] bg-[var(--hero-hill)]"
@@ -200,7 +204,7 @@ const LoanDetailPhotosModal: React.FC<{
             </div>
             {loan.returnPhotoUrl ? (
               <>
-                <img
+                <ProtectedPhoto
                   src={loan.returnPhotoUrl}
                   alt="Foto Dikembalikan"
                   className="w-full h-52 object-contain rounded-[14px] bg-[var(--hero-hill)]"
@@ -221,5 +225,6 @@ const LoanDetailPhotosModal: React.FC<{
         </div>
       </div>
     </div>
-  </div>
+  </dialog>
 );
+};

@@ -7,6 +7,24 @@ node_modules
 dist
 dist-ssr
 *.local
+*.tsbuildinfo
+.vite/
+.cache/
+coverage/
+playwright-report/
+test-results/
+.lighthouseci/
+lighthouse-reports/
+*.trace.json
+*.devtoolslog.json
+
+# Local deployment metadata and generated schedules
+.vercel/
+
+# Python image tooling
+__pycache__/
+*.py[cod]
+.venv/
 
 # Logs
 logs
@@ -22,3 +40,20 @@ pnpm-debug.log*
 .idea
 .DS_Store
 Thumbs.db
+
+# Environment files, including examples and local backups (never commit)
+.env*
+*.env
+*.env.*
+
+# Local credentials
+.aws/
+.ssh/
+secrets/
+credentials/
+client_secret*.json
+service-account*.json
+service_account*.json
+*.key
+*.p12
+*.pfx

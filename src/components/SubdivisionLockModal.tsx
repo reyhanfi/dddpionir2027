@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { useModalMotion } from './useModalMotion';
+import React, { useRef, useState } from 'react';
 import { Eye, EyeOff, Lock, X } from 'lucide-react';
 import { Subdivision } from '../types';
 import { SUBDIVISION_META } from '../utils/labels';
@@ -15,7 +16,7 @@ export const SubdivisionLockModal: React.FC<SubdivisionLockModalProps> = ({
   subdivision,
   onVerify,
   onSuccess,
-  onClose,
+  onClose: onDismiss,
 }) => {
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
@@ -23,17 +24,21 @@ export const SubdivisionLockModal: React.FC<SubdivisionLockModalProps> = ({
 
   const meta = SUBDIVISION_META[subdivision];
 
+  const granted = useRef(false);
+  const { close: onClose, complete, dialogProps } = useModalMotion(() => { if (granted.current) onSuccess(); else onDismiss(); });
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (onVerify(password)) {
-      onSuccess();
+      granted.current = true;
+      complete();
     } else {
       setError(true);
     }
   };
 
   return (
-    <div className="modal-overlay">
+    <dialog {...dialogProps} className="animated-modal modal-shell modal-shell-narrow" aria-label="Akses subdivisi">
       <div className="modal-sheet narrow">
         <div className="modal-head">
           <div className="flex items-center gap-2.5">
@@ -92,6 +97,6 @@ export const SubdivisionLockModal: React.FC<SubdivisionLockModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 };

@@ -1,5 +1,5 @@
 export type Subdivision = 'DESIGN' | 'DEKOR' | 'EDITING' | 'DOKUM';
-export type LinkSection = 'JUNDAN' | 'UMUM' | Subdivision;
+export type LinkSection = 'JUNDAN' | 'UMUM' | 'ALL_DDD' | Subdivision;
 export type LinkKind = 'DOCS' | 'SHEETS' | 'DRIVE' | 'FIGMA' | 'CANVA' | 'OTHER';
 
 export interface HubLink {
@@ -20,7 +20,7 @@ export type EquipmentCategory =
   | 'BATTERY_MEMORY'
   | 'OTHER';
 
-export type EquipmentStatus = 'DI_SEKRE' | 'DIPINJAM';
+export type EquipmentStatus = 'DI_SEKRE' | 'DIBOOKING' | 'DIPINJAM';
 
 export interface Equipment {
   id: string;

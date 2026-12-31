@@ -1,12 +1,13 @@
 import { createClient } from '@supabase/supabase-js';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
+const supabasePublicKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
+  || import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+export const isSupabaseConfigured = Boolean(supabaseUrl && supabasePublicKey);
 
 export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl!, supabaseAnonKey!)
+  ? createClient(supabaseUrl!, supabasePublicKey!)
   : null;
 
 const PHOTO_BUCKET = 'equipment-photos';
@@ -24,17 +25,16 @@ function dataUrlToBlob(dataUrl: string): Blob {
 }
 
 /**
- * Uploads a compressed image Data URL to Supabase Storage public bucket
- * and returns a permanent public URL accessible by everyone.
- * Falls back to the Data URL if Supabase is not configured (local mode).
+ * Uploads only with a signed-in session; stores a private Storage reference.
  */
 export async function uploadEquipmentPhoto(
   dataUrl: string,
   prefix: 'pickup' | 'return'
 ): Promise<string> {
-  if (!supabase || !dataUrl.startsWith('data:')) {
-    return dataUrl;
-  }
+  if (!supabase) throw new Error('Layanan akun belum tersedia.');
+  const { data: session } = await supabase.auth.getSession();
+  if (!session.session) throw new Error('Masuk terlebih dahulu sebelum mengunggah foto.');
+  if (!dataUrl.startsWith('data:')) return dataUrl;
 
   const blob = dataUrlToBlob(dataUrl);
   const ext = blob.type.includes('png') ? 'png' : 'jpg';
@@ -42,7 +42,7 @@ export async function uploadEquipmentPhoto(
 
   const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(filePath, blob, {
     contentType: blob.type,
-    cacheControl: '31536000',
+    cacheControl: '0',
     upsert: false,
   });
 
@@ -50,6 +50,5 @@ export async function uploadEquipmentPhoto(
     throw new Error(`Gagal unggah foto: ${error.message}`);
   }
 
-  const { data } = supabase.storage.from(PHOTO_BUCKET).getPublicUrl(filePath);
-  return data.publicUrl;
+  return `storage://${PHOTO_BUCKET}/${filePath}`;
 }

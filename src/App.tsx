@@ -1,32 +1,34 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react';
 import {
   Archive,
   CalendarRange,
   Camera,
   ChevronRight,
-  Cloud,
-  CloudOff,
   FolderKanban,
   History,
   Home,
-  Lock,
-  LockOpen,
+  Menu,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
+  X,
 } from 'lucide-react';
 import { SubdivisionIcon } from './components/DomainIcons';
-import { HeroCarousel } from './components/HeroCarousel';
-import { EquipmentBookingPage } from './components/EquipmentBookingPage';
-import { EquipmentDetailPage } from './components/EquipmentDetailPage';
-import { EquipmentListPage } from './components/EquipmentListPage';
-import { LoanHistoryPage } from './components/LoanHistoryPage';
-import { OrganizerLockModal } from './components/OrganizerLockModal';
-import { SubdivisionLinksPage } from './components/SubdivisionLinksPage';
-import { SubdivisionLockModal } from './components/SubdivisionLockModal';
+const dddLogo = '/media/ddd-logo.webp';
+import { CommunityDashboard } from './components/CommunityDashboard';
+import { AccountModal } from './components/AccountModal';
+import { useAccount } from './store/AccountContext';
+const EquipmentBookingPage = lazy(() => import('./components/EquipmentBookingPage').then(module => ({ default: module.EquipmentBookingPage })));
+const EquipmentDetailPage = lazy(() => import('./components/EquipmentDetailPage').then(module => ({ default: module.EquipmentDetailPage })));
+const EquipmentListPage = lazy(() => import('./components/EquipmentListPage').then(module => ({ default: module.EquipmentListPage })));
+const LoanHistoryPage = lazy(() => import('./components/LoanHistoryPage').then(module => ({ default: module.LoanHistoryPage })));
+const SubdivisionLinksPage = lazy(() => import('./components/SubdivisionLinksPage').then(module => ({ default: module.SubdivisionLinksPage })));
 import { useAppStore } from './store/useAppStore';
 import { LinkSection, RouteView, Subdivision } from './types';
 import { SUBDIVISIONS, SUBDIVISION_META } from './utils/labels';
+import { canAccessLinkSection, hasSignedInProfile } from './utils/access';
+import { AuthGate } from './components/AuthGate';
+import { PwaControls } from './components/PwaControls';
+import { PageSkeleton } from './components/Skeleton';
 
 function formatLongDate(date: Date): string {
   return date.toLocaleDateString('id-ID', {
@@ -43,73 +45,102 @@ function getGreeting(date: Date): string {
 }
 
 export function App() {
+  const account = useAccount();
+  const accountPending = account.loading && !account.profile;
+  const authorized = hasSignedInProfile(account.user, account.profile);
   const store = useAppStore();
   const [routeStack, setRouteStack] = useState<RouteView[]>([{ page: 'HOME' }]);
   const [navDir, setNavDir] = useState<'forward' | 'back'>('forward');
-  const [pendingUnlockSub, setPendingUnlockSub] = useState<Subdivision | null>(null);
-  const [showOrganizerModal, setShowOrganizerModal] = useState(false);
-  const heroTapCount = useRef(0);
-  const heroTapTimer = useRef<number | null>(null);
-
+  const hasNavigated = useRef(false);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [mobileLayout, setMobileLayout] = useState(() => window.matchMedia('(max-width: 1023px)').matches);
+  const mobileNavTrigger = useRef<HTMLButtonElement>(null);
+  const navigation = useRef<HTMLElement>(null);
+  const sideNav = useRef<HTMLElement>(null);
+  const activeBlob = useRef<HTMLSpanElement>(null);
+  const [activeMarker, setActiveMarker] = useState<{ top: number; height: number; width: number } | null>(null);
   const currentRoute = routeStack[routeStack.length - 1];
 
-  const handleHeroTap = () => {
-    heroTapCount.current += 1;
-    if (heroTapTimer.current) window.clearTimeout(heroTapTimer.current);
-    if (heroTapCount.current >= 5) {
-      heroTapCount.current = 0;
-      setShowOrganizerModal(true);
-      return;
-    }
-    heroTapTimer.current = window.setTimeout(() => {
-      heroTapCount.current = 0;
-    }, 1800);
-  };
-
   const pushRoute = (next: RouteView) => {
+    hasNavigated.current = true;
+    setMobileNavOpen(false);
     setNavDir('forward');
     setRouteStack((prev) => [...prev, next]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const navigate = (next: RouteView) => {
+    hasNavigated.current = true;
+    setMobileNavOpen(false);
     setNavDir('forward');
     setRouteStack(next.page === 'HOME' ? [{ page: 'HOME' }] : [{ page: 'HOME' }, next]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const goBack = () => {
+  const goHome = () => {
+    hasNavigated.current = true;
+    setMobileNavOpen(false);
     setNavDir('back');
-    setRouteStack((prev) => (prev.length > 1 ? prev.slice(0, -1) : [{ page: 'HOME' }]));
+    setRouteStack([{ page: 'HOME' }]);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const visibleSubdivisions = account.profile?.isOrganizer ? SUBDIVISIONS : account.profile ? [account.profile.subdivision] : [];
+  const openAccount = () => { setMobileNavOpen(false); account.setShowAccount(true); };
+  const canAccessSection = (section: LinkSection) => canAccessLinkSection(account.profile, section);
   const handleOpenSubdivision = (sub: Subdivision) => {
-    if (store.isOrganizer || store.isSubdivisionUnlocked(sub)) {
-      pushRoute({ page: 'LINKS', section: sub });
-    } else {
-      setPendingUnlockSub(sub);
-    }
+    if (!account.profile) { openAccount(); return; }
+    if (canAccessSection(sub)) pushRoute({ page: 'LINKS', section: sub });
   };
-
   const handleOpenSection = (section: LinkSection) => {
-    if (section === 'JUNDAN') {
-      if (store.isOrganizer) pushRoute({ page: 'LINKS', section });
-      return;
-    }
-    if (section === 'UMUM') {
-      pushRoute({ page: 'LINKS', section });
-      return;
-    }
-    handleOpenSubdivision(section);
+    if (!authorized) { openAccount(); return; }
+    if (section === 'UMUM' || section === 'ALL_DDD') { pushRoute({ page: 'LINKS', section: 'UMUM' }); return; }
+    if (!account.profile) { openAccount(); return; }
+    if (canAccessSection(section)) pushRoute({ page: 'LINKS', section });
   };
+  useEffect(() => {
+    if (currentRoute.page === 'LINKS' && !canAccessSection(currentRoute.section)) setRouteStack([{ page: 'HOME' }]);
+  }, [account.user?.id, account.profile?.subdivision, account.profile?.isOrganizer]);
+
+  useEffect(() => {
+    const media = window.matchMedia('(max-width: 1023px)');
+    const resize = () => {
+      setMobileLayout(media.matches);
+      if (!media.matches) setMobileNavOpen(false);
+    };
+    media.addEventListener('change', resize);
+    return () => media.removeEventListener('change', resize);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const drawer = navigation.current;
+    drawer?.querySelector<HTMLButtonElement>('button')?.focus();
+    const keyboard = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') { event.preventDefault(); setMobileNavOpen(false); }
+      if (event.key !== 'Tab' || !drawer) return;
+      const controls = drawer.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]');
+      const first = controls[0]; const last = controls[controls.length - 1];
+      if (!first || !last) return;
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', keyboard);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', keyboard);
+      mobileNavTrigger.current?.focus();
+    };
+  }, [mobileNavOpen]);
 
   const diSekreCount = store.equipment.filter(
     (eq) => store.getEquipmentStatus(eq.id) === 'DI_SEKRE'
   ).length;
-  const dipinjamCount = store.equipment.length - diSekreCount;
+  const dipinjamCount = store.equipment.filter(eq => store.getEquipmentStatus(eq.id) === 'DIPINJAM').length;
+  const dibookingCount = store.equipment.filter(eq => store.getEquipmentStatus(eq.id) === 'DIBOOKING').length;
   const totalBookings = store.bookings.length;
-  const totalLinks = store.links.length;
   const umumLinkCount = store.links.filter((l) => l.section === 'UMUM').length;
 
   const routeKey =
@@ -132,12 +163,13 @@ export function App() {
 
   const pageTitle =
     currentRoute.page === 'HOME'
-      ? `${getGreeting(new Date())}, Senandung Pitung`
+      ? 'Dashboard'
       : currentRoute.page === 'LINKS'
         ? currentRoute.section === 'JUNDAN'
           ? 'jundan'
           : currentRoute.section === 'UMUM'
             ? 'Info & Agenda Umum'
+            : currentRoute.section === 'ALL_DDD' ? 'Info & Agenda Umum'
             : SUBDIVISION_META[currentRoute.section].label
         : currentRoute.page === 'EQUIPMENT_LIST'
           ? 'List Alat'
@@ -148,17 +180,46 @@ export function App() {
               : 'Riwayat Peminjaman';
 
   const pageSub = `${formatLongDate(new Date())} · ${
-    store.isOrganizer ? 'Mode Organizer' : 'Mode Tamu'
+    account.profile ? (account.profile.isOrganizer ? 'Admin' : SUBDIVISION_META[account.profile.subdivision].label) : accountPending ? 'Memuat akun…' : 'Pengunjung'
   }`;
+
+  useLayoutEffect(() => {
+    const nav = sideNav.current;
+    if (!nav) return;
+    const measure = () => {
+      const active = nav.querySelector<HTMLElement>('.side-a[data-active="true"]');
+      if (!active) { setActiveMarker(null); return; }
+      setActiveMarker({ top: active.offsetTop, height: active.offsetHeight, width: active.offsetWidth });
+    };
+    measure();
+    const blob = activeBlob.current;
+    if (blob && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      const current = getComputedStyle(blob).transform;
+      blob.getAnimations().forEach(animation => animation.cancel());
+      blob.animate([
+        { transform: current === 'none' ? 'scale(1)' : current },
+        { transform: 'scale(1.025, .84)', offset: .3 },
+        { transform: 'scale(.985, 1.07)', offset: .65 },
+        { transform: 'scale(1)' },
+      ], { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    }
+    const observer = new ResizeObserver(measure);
+    observer.observe(nav);
+    return () => observer.disconnect();
+  }, [activeKey, account.loading, account.profile?.subdivision, account.profile?.isOrganizer]);
+
+  if (!authorized) return <AuthGate />;
 
   return (
     <div className="app-frame">
       <div className="app-layout">
         {/* Sidebar desktop */}
-        <aside className="app-side" aria-label="Navigasi utama">
+        <button className={`mobile-nav-backdrop${mobileNavOpen ? ' mobile-nav-backdrop-open' : ''}`} type="button" aria-label="Tutup menu navigasi" aria-hidden={!mobileNavOpen} tabIndex={-1} onClick={() => setMobileNavOpen(false)} />
+        <aside id="main-navigation" ref={navigation} className={`app-side${mobileNavOpen ? ' mobile-nav-open' : ''}`} inert={(mobileLayout && !mobileNavOpen) || undefined} role={mobileNavOpen ? 'dialog' : undefined} aria-modal={mobileNavOpen || undefined} aria-label="Navigasi utama">
+          <div className="sidebar-brand-row">
           <button type="button" onClick={() => navigate({ page: 'HOME' })} className="side-brand">
             <span className="side-logo">
-              <Sparkles className="w-5 h-5" />
+              <img src={dddLogo} alt="Logo DDD" className="brand-image" width={45} height={45} />
             </span>
             <span>
               <span className="side-name">
@@ -167,13 +228,11 @@ export function App() {
               <span className="side-sub">PIONIR 2027</span>
             </span>
           </button>
-
-          <div className="side-box">
-            <span>Divisi aktif</span>
-            <strong>Divisi DDD</strong>
+          <button type="button" className="mobile-nav-close icon-btn" aria-label="Tutup sidebar" onClick={() => setMobileNavOpen(false)}><X size={20} /></button>
           </div>
 
-          <nav className="side-nav" aria-label="Menu">
+          <nav ref={sideNav} className="side-nav" aria-label="Menu">
+            <span className="side-active-indicator" aria-hidden="true" style={{ opacity: activeMarker ? 1 : 0, transform: `translateY(${activeMarker?.top ?? 0}px)`, height: activeMarker?.height ?? 40, width: activeMarker?.width ?? '100%' }}><span ref={activeBlob} className="side-active-blob" /></span>
             <span className="side-sec">Pantau</span>
             <button
               type="button"
@@ -205,10 +264,9 @@ export function App() {
               </button>
             )}
 
-            <span className="side-sec">Subdivisi</span>
-            {SUBDIVISIONS.map((sub) => {
+            <span className="side-sec">Subdivisi kamu</span>{!account.profile && !accountPending && <button className="side-a" onClick={openAccount}>Masuk untuk akses subdivisi</button>}
+            {visibleSubdivisions.map((sub) => {
               const meta = SUBDIVISION_META[sub];
-              const unlocked = store.isOrganizer || store.isSubdivisionUnlocked(sub);
               return (
                 <button
                   key={sub}
@@ -219,11 +277,6 @@ export function App() {
                 >
                   <SubdivisionIcon sub={sub} className="w-4 h-4" />
                   {meta.label}
-                  {unlocked ? (
-                    <LockOpen className="side-lock" />
-                  ) : (
-                    <Lock className="side-lock" />
-                  )}
                 </button>
               );
             })}
@@ -259,38 +312,34 @@ export function App() {
           </nav>
 
           <div className="side-foot">
-            <div className="side-user-card">
+            <button type="button" disabled={accountPending} className="side-user-card" onClick={openAccount} aria-label={account.profile ? 'Buka profil akun' : 'Masuk atau daftar'}>
               <span className="side-avatar">
                 {store.isOrganizer ? <ShieldCheck className="w-4 h-4" /> : 'DD'}
               </span>
               <span className="side-user-txt">
-                <strong>{store.isOrganizer ? 'Mode Organizer' : 'Mode Tamu'}</strong>
-                <span>{store.isOrganizer ? 'Akses penuh aktif' : 'Akses terbatas'}</span>
+                <strong>{accountPending ? 'Memuat akun…' : account.profile?.name || 'Masuk / Daftar'}</strong>
+                <span>{account.profile ? (account.profile.isOrganizer ? 'Admin · Semua subdivisi' : SUBDIVISION_META[account.profile.subdivision].label) : accountPending ? 'Menyiapkan profil' : 'Masuk untuk akses akun'}</span>
               </span>
-            </div>
+            </button>
           </div>
         </aside>
 
         {/* Lembar isi */}
-        <div className="sheet">
+        <main className="sheet" inert={mobileNavOpen || undefined}>
           {/* Topbar desktop */}
           <header className="topbar">
-            <div className="min-w-0">
+            <div className="topbar-heading">
+              <button ref={mobileNavTrigger} type="button" className="mobile-menu-button" aria-label="Buka menu navigasi" aria-expanded={mobileNavOpen} aria-controls="main-navigation" onClick={() => setMobileNavOpen(true)}><Menu size={20} /></button>
+              <div className="min-w-0">
               <h1 className="topbar-title">{pageTitle}</h1>
               <p className="topbar-sub">{pageSub}</p>
+              </div>
             </div>
             <div className="topbar-right">
-              {store.isCloudConnected ? (
-                <span className="status-pill" data-tone="good">
-                  <i />
-                  Tersinkron realtime
-                </span>
-              ) : (
-                <span className="status-pill">
-                  <i />
-                  Data lokal
-                </span>
-              )}
+              {!account.profile && !accountPending && <button className="account-button" onClick={openAccount}>{account.user ? 'Lengkapi profil' : 'Masuk / Daftar'}</button>}
+              <PwaControls />
+
+
               <button
                 type="button"
                 onClick={() => store.refreshData()}
@@ -306,311 +355,29 @@ export function App() {
 
           <div
             key={routeKey}
-            className={`sheet-body page-enter ${navDir === 'back' ? 'page-enter-back' : ''}`}
+            className={`sheet-body ${hasNavigated.current ? 'page-enter' : ''} ${currentRoute.page !== 'HOME' ? 'sheet-body-inner' : ''} ${navDir === 'back' ? 'page-enter-back' : ''}`}
           >
+            <Suspense fallback={<PageSkeleton />}>
             {currentRoute.page === 'HOME' && (
-              <div className="space-y-5 lg:space-y-6">
-                {/* Baris atas: kartu pembuka hijau + akses cepat */}
-                <div className="grid gap-4 lg:grid-cols-12 lg:items-stretch">
-                  <div className="hero-mesh rounded-[22px] overflow-hidden lg:col-span-8 flex flex-col">
-                    <HeroCarousel onActivate={handleHeroTap}>
-                      <div className="relative z-10 min-w-0 max-w-full lg:max-w-[56%] home-anim home-anim-1">
-                        <span className="text-[11px] font-semibold tracking-[0.14em] uppercase text-[var(--hero-ink-2)]">
-                          PIONIR 2027 · Divisi DDD
-                        </span>
+              <div className="home-dashboard">
+                <div className="dashboard-intro">
+                  <div><span className="eyebrow">Warung DDD Pionir 2027</span><h1>{accountPending ? <span className="skeleton greeting-skeleton" aria-label="Memuat nama akun" /> : <>{getGreeting(new Date())}, {account.profile?.name || 'Nama Kamu'}.</>}</h1></div>
 
-                        <h1 className="mt-3 text-[28px] sm:text-[32px] lg:text-[40px] font-semibold leading-[1.08] tracking-[-0.035em] text-[var(--hero-ink)]">
-                          Warung
-                          <br />
-                          DDD PIONIR 2027
-                          <br />
-                          <em className="not-italic text-[var(--hero-sun)]">JOSJIS</em>
-                        </h1>
-
-                        <p className="mt-3 text-[13px] lg:text-[15px] leading-relaxed text-[var(--hero-ink-2)] max-w-[28rem]">
-                          Link subdivisi, info agenda, dan pencatatan peminjaman alat.
-                        </p>
-                      </div>
-                    </HeroCarousel>
-
-                    <div className="hero-bar home-anim home-anim-2">
-                      <div className="hero-progress">
-                        <span
-                          className="hero-progress-fill"
-                          style={{
-                            width: `${
-                              store.equipment.length
-                                ? Math.round((diSekreCount / store.equipment.length) * 100)
-                                : 0
-                            }%`,
-                          }}
-                        />
-                      </div>
-                      <div className="flex items-center justify-between gap-3 flex-wrap">
-                        <span className="inline-flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-[var(--good)]" />
-                          {diSekreCount} di sekre
-                        </span>
-                        <span className="inline-flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-full bg-[var(--warn)]" />
-                          {dipinjamCount} dipinjam
-                        </span>
-                        <span className="inline-flex items-center gap-2">
-                          <span className="w-2 h-2 rounded-sm bg-[oklch(80%_0.1_250)]" />
-                          {totalLinks} link
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Akses cepat — hanya desktop */}
-                  <div className="hidden lg:flex lg:col-span-4 card-flat p-4 flex-col gap-1">
-                    <div className="flex items-center justify-between gap-2 px-1 pb-1">
-                      <h2 className="text-[15px] font-semibold text-[var(--ink)]">Akses Cepat</h2>
-                      <span className="meta-text">DDD Hub</span>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => navigate({ page: 'EQUIPMENT_BOOKING' })}
-                      className="flex items-center gap-3 p-2.5 rounded-[14px] text-left transition-colors hover:bg-[var(--surface-2)] group tone-green"
-                    >
-                      <span className="tile tile-sm">
-                        <CalendarRange className="w-4 h-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-semibold text-[var(--ink)]">
-                          Booking Alat
-                        </span>
-                        <span className="block text-[12px] text-[var(--ink-3)]">
-                          {totalBookings} jadwal tercatat
-                        </span>
-                      </span>
-                      <ChevronRight className="w-4 h-4 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => navigate({ page: 'LOAN_HISTORY' })}
-                      className="flex items-center gap-3 p-2.5 rounded-[14px] text-left transition-colors hover:bg-[var(--surface-2)] group tone-blue"
-                    >
-                      <span className="tile tile-sm">
-                        <History className="w-4 h-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-semibold text-[var(--ink)]">
-                          Riwayat Peminjaman
-                        </span>
-                        <span className="block text-[12px] text-[var(--ink-3)]">
-                          {store.loans.length} catatan
-                        </span>
-                      </span>
-                      <ChevronRight className="w-4 h-4 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => navigate({ page: 'EQUIPMENT_LIST' })}
-                      className="flex items-center gap-3 p-2.5 rounded-[14px] text-left transition-colors hover:bg-[var(--surface-2)] group tone-amber"
-                    >
-                      <span className="tile tile-sm">
-                        <Camera className="w-4 h-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-semibold text-[var(--ink)]">
-                          List Alat
-                        </span>
-                        <span className="block text-[12px] text-[var(--ink-3)]">
-                          {store.equipment.length} alat terdaftar
-                        </span>
-                      </span>
-                      <ChevronRight className="w-4 h-4 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" />
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => handleOpenSection('UMUM')}
-                      className="flex items-center gap-3 p-2.5 rounded-[14px] text-left transition-colors hover:bg-[var(--surface-2)] group tone-green"
-                    >
-                      <span className="tile tile-sm">
-                        <FolderKanban className="w-4 h-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-semibold text-[var(--ink)]">
-                          Info &amp; Agenda Umum
-                        </span>
-                        <span className="block text-[12px] text-[var(--ink-3)]">
-                          {umumLinkCount} link tersimpan
-                        </span>
-                      </span>
-                      <ChevronRight className="w-4 h-4 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" />
-                    </button>
-
-                    <div className="mt-auto flex items-center gap-2 px-2 pt-2 border-t border-[var(--line)] text-[12px] text-[var(--ink-2)]">
-                      {store.isCloudConnected ? (
-                        <>
-                          <Cloud className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
-                          Tersinkron ke cloud · realtime
-                        </>
-                      ) : (
-                        <>
-                          <CloudOff className="w-3.5 h-3.5 text-[var(--ink-3)] shrink-0" />
-                          Tersimpan di perangkat ini
-                        </>
-                      )}
-                    </div>
-                  </div>
                 </div>
-
-                {store.syncError && (
-                  <div className="alert-banner" data-tone="crit">
-                    {store.syncError}
+                {store.syncError && <div className="alert-banner" data-tone="crit">{store.syncError}</div>}
+                <CommunityDashboard equipment={store.equipment} loans={store.loans} />
+                <section className="hub-shortcuts" aria-labelledby="shortcut-title">
+                  <div className="shortcut-heading"><h2 id="shortcut-title">Keperluan DDD</h2><span>Semua yang kamu butuhkan</span></div>
+                  <div className="shortcut-grid">
+                    <button onClick={() => navigate({ page: 'EQUIPMENT_LIST' })}><Camera size={19} /><span><strong>Daftar alat</strong><small>{diSekreCount} tersedia · {dibookingCount} dibooking · {dipinjamCount} dipinjam</small></span><ChevronRight size={16} /></button>
+                    <button onClick={() => navigate({ page: 'EQUIPMENT_BOOKING' })}><CalendarRange size={19} /><span><strong>Booking alat</strong><small>{totalBookings} jadwal tercatat</small></span><ChevronRight size={16} /></button>
+                    <button onClick={() => navigate({ page: 'LOAN_HISTORY' })}><History size={19} /><span><strong>Riwayat</strong><small>Catatan peminjaman</small></span><ChevronRight size={16} /></button>
+                    <button onClick={() => handleOpenSection('UMUM')}><FolderKanban size={19} /><span><strong>Info & agenda umum</strong><small>{umumLinkCount} tautan bersama</small></span><ChevronRight size={16} /></button>
                   </div>
-                )}
-
-                {/* Strip KPI — hanya desktop */}
-                <div className="kpis home-anim home-anim-3">
-                  <button type="button" onClick={() => handleOpenSection('UMUM')} className="kpi">
-                    <span className="kpi-label">Link tersimpan</span>
-                    <span className="kpi-value">
-                      {totalLinks}
-                      <span className="kpi-unit">link</span>
-                    </span>
-                    <span className="kpi-foot">Info, subdivisi, jundan</span>
-                  </button>
-                  <button type="button" onClick={() => navigate({ page: 'EQUIPMENT_LIST' })} className="kpi">
-                    <span className="kpi-label">Total alat</span>
-                    <span className="kpi-value">
-                      {store.equipment.length}
-                      <span className="kpi-unit">unit</span>
-                    </span>
-                    <span className="kpi-foot">Terdaftar di sekre</span>
-                  </button>
-                  <button type="button" onClick={() => navigate({ page: 'EQUIPMENT_LIST' })} className="kpi">
-                    <span className="kpi-label">Di sekre</span>
-                    <span className="kpi-value">{diSekreCount}</span>
-                    <span className="kpi-foot">Siap dipinjam</span>
-                  </button>
-                  <button type="button" onClick={() => navigate({ page: 'EQUIPMENT_LIST' })} className="kpi">
-                    <span className="kpi-label">Sedang dipinjam</span>
-                    <span className="kpi-value">{dipinjamCount}</span>
-                    <span className="kpi-foot">Dari total alat</span>
-                  </button>
-                </div>
-
-                {/* Menu utama */}
-                <section className="space-y-2.5">
-                  <h2 className="section-label px-1">Menu</h2>
-
-                  <div
-                    className={`grid gap-2.5 sm:grid-cols-2 ${
-                      store.isOrganizer ? 'lg:grid-cols-3' : ''
-                    } stagger`}
-                  >
-                    {store.isOrganizer && (
-                      <button
-                        onClick={() => handleOpenSection('JUNDAN')}
-                        className="card-modern w-full p-4 flex items-center justify-between gap-3 text-left group active:scale-[0.99] tone-amber"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span className="tile tone-amber">
-                            <Archive className="w-4 h-4" />
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block text-[14px] font-semibold text-[var(--ink)]">
-                              jundan
-                            </span>
-                            <span className="block text-[12px] text-[var(--ink-3)] truncate">
-                              Arsip &amp; berkas internal
-                            </span>
-                          </span>
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-[var(--ink-3)] shrink-0 transition-transform group-hover:translate-x-0.5" />
-                      </button>
-                    )}
-
-                    <button
-                      onClick={() => handleOpenSection('UMUM')}
-                      className="card-modern w-full p-4 flex items-center justify-between gap-3 text-left group active:scale-[0.99] tone-green"
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="tile tone-green">
-                          <FolderKanban className="w-4 h-4" />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-[14px] font-semibold text-[var(--ink)]">
-                            Info &amp; Agenda Umum
-                          </span>
-                          <span className="block text-[12px] text-[var(--ink-3)] truncate">
-                            Pengumuman dan tautan bersama
-                          </span>
-                        </span>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-[var(--ink-3)] shrink-0 transition-transform group-hover:translate-x-0.5" />
-                    </button>
-
-                    <button
-                      onClick={() => navigate({ page: 'EQUIPMENT_LIST' })}
-                      className="card-modern w-full p-4 flex items-center justify-between gap-3 text-left group active:scale-[0.99] tone-green"
-                    >
-                      <div className="flex items-center gap-3.5 min-w-0">
-                        <span className="tile tile-lg tone-green">
-                          <Camera className="w-5 h-5" />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-[15px] font-semibold text-[var(--ink)]">
-                            List Alat
-                          </span>
-                          <span className="block text-[12px] text-[var(--ink-3)] mt-0.5">
-                            {diSekreCount} di sekre · {dipinjamCount} dipinjam
-                          </span>
-                        </span>
-                      </div>
-                      <ChevronRight className="w-4 h-4 text-[var(--ink-3)] shrink-0 transition-transform group-hover:translate-x-0.5" />
-                    </button>
-                  </div>
-                </section>
-
-                {/* Subdivisi */}
-                <section className="space-y-2.5">
-                  <h2 className="section-label px-1">Subdivisi</h2>
-
-                  <div className="grid gap-2.5 sm:grid-cols-2 stagger">
-                    {SUBDIVISIONS.map((sub) => {
-                      const meta = SUBDIVISION_META[sub];
-                      const unlocked = store.isOrganizer || store.isSubdivisionUnlocked(sub);
-
-                      return (
-                        <button
-                          key={sub}
-                          onClick={() => handleOpenSubdivision(sub)}
-                          className={`card-modern w-full p-3.5 flex items-center justify-between gap-3 text-left group active:scale-[0.99] ${meta.tone}`}
-                        >
-                          <div className="flex items-center gap-3 min-w-0 flex-1">
-                            <span className="tile">
-                              <SubdivisionIcon sub={sub} className="w-4 h-4" />
-                            </span>
-                            <span className="min-w-0">
-                              <span className="block text-[14px] font-semibold text-[var(--ink)]">
-                                {meta.label}
-                              </span>
-                              <span className="block text-[12px] text-[var(--ink-3)] truncate">
-                                {unlocked ? 'Akses terbuka' : 'Butuh password'}
-                              </span>
-                            </span>
-                          </div>
-
-                          <div className="flex items-center gap-2 shrink-0">
-                            {unlocked ? (
-                              <LockOpen className="w-3.5 h-3.5 text-[var(--accent)]" />
-                            ) : (
-                              <Lock className="w-3.5 h-3.5 text-[var(--ink-3)]" />
-                            )}
-                            <ChevronRight className="w-4 h-4 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" />
-                          </div>
-                        </button>
-                      );
-                    })}
+                  <div className="subdivision-shortcuts" role="group" aria-labelledby="subdivision-shortcuts-title">
+                    <span id="subdivision-shortcuts-title" className="subdivision-shortcuts-label">Subdivisi</span>
+                    {visibleSubdivisions.map(sub => <button type="button" key={sub} onClick={() => handleOpenSubdivision(sub)}><SubdivisionIcon sub={sub} className="w-4 h-4" />{SUBDIVISION_META[sub].label}</button>)}
+                    {!account.profile && !accountPending && <button onClick={openAccount}>Masuk untuk membuka subdivisi kamu</button>}
                   </div>
                 </section>
               </div>
@@ -618,11 +385,11 @@ export function App() {
 
             {/* SUBDIVISION / UMUM / JUNDAN LINKS */}
             {currentRoute.page === 'LINKS' &&
-              (currentRoute.section !== 'JUNDAN' || store.isOrganizer) && (
+              canAccessSection(currentRoute.section) && (
                 <SubdivisionLinksPage
                   store={store}
-                  section={currentRoute.section}
-                  onBack={goBack}
+                  section={currentRoute.section === 'ALL_DDD' ? 'UMUM' : currentRoute.section}
+                  onBack={goHome}
                 />
               )}
 
@@ -630,7 +397,7 @@ export function App() {
             {currentRoute.page === 'EQUIPMENT_LIST' && (
               <EquipmentListPage
                 store={store}
-                onBack={goBack}
+                onBack={goHome}
                 onSelectEquipment={(equipmentId) =>
                   pushRoute({ page: 'EQUIPMENT_DETAIL', equipmentId })
                 }
@@ -644,7 +411,7 @@ export function App() {
               <EquipmentDetailPage
                 store={store}
                 equipmentId={currentRoute.equipmentId}
-                onBack={goBack}
+                onBack={() => navigate({ page: 'EQUIPMENT_LIST' })}
                 onOpenBooking={(preselectEquipmentId) =>
                   pushRoute({ page: 'EQUIPMENT_BOOKING', preselectEquipmentId })
                 }
@@ -659,7 +426,7 @@ export function App() {
               <EquipmentBookingPage
                 store={store}
                 preselectEquipmentId={currentRoute.preselectEquipmentId}
-                onBack={goBack}
+                onBack={goHome}
               />
             )}
 
@@ -668,41 +435,16 @@ export function App() {
               <LoanHistoryPage
                 store={store}
                 filterEquipmentId={currentRoute.filterEquipmentId}
-                onBack={goBack}
+                onBack={goHome}
               />
             )}
+            </Suspense>
           </div>
-        </div>
+        </main>
       </div>
 
-      {/* Password Gate Modal */}
-      {pendingUnlockSub && (
-        <SubdivisionLockModal
-          subdivision={pendingUnlockSub}
-          onVerify={(pwd) => store.verifySubdivisionPassword(pendingUnlockSub, pwd)}
-          onSuccess={() => {
-            const target = pendingUnlockSub;
-            setPendingUnlockSub(null);
-            pushRoute({ page: 'LINKS', section: target });
-          }}
-          onClose={() => setPendingUnlockSub(null)}
-        />
-      )}
+      <AccountModal />
 
-      {/* Organizer Password Modal */}
-      {showOrganizerModal && (
-        <OrganizerLockModal
-          isOrganizer={store.isOrganizer}
-          onVerify={store.verifyOrganizerPassword}
-          onLogout={() => {
-            store.logoutOrganizer();
-            if (currentRoute.page === 'LINKS' && currentRoute.section === 'JUNDAN') {
-              setRouteStack([{ page: 'HOME' }]);
-            }
-          }}
-          onClose={() => setShowOrganizerModal(false)}
-        />
-      )}
     </div>
   );
 }

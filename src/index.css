@@ -1,10 +1,11 @@
 @import "tailwindcss";
 
 @font-face {
-  font-family: "Plus Jakarta Sans";
-  font-weight: 400 700;
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 100 1000;
   font-display: swap;
-  src: url("/fonts/plus-jakarta-sans.woff2") format("woff2");
+  src: url("/fonts/dm-sans-variable.woff2") format("woff2");
 }
 
 :root {
@@ -84,7 +85,7 @@
   --hero-sun: oklch(90% 0.13 94);
   --hero-hill: oklch(21% 0.045 164);
 
-  --font: "Plus Jakarta Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font: "DM Sans", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
 }
 
 /* nada per subdivisi / jenis link / status */

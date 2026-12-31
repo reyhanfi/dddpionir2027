@@ -1,4 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import { DateTimePicker } from './DateTimePicker';
+import { ConfirmDialog } from './ConfirmDialog';
+import { useModalMotion } from './useModalMotion';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
@@ -8,6 +11,7 @@ import {
   ChevronRight,
   Clock,
   Plus,
+  Search,
   Trash2,
   User as UserIcon,
   X,
@@ -17,6 +21,7 @@ import { Equipment, EquipmentBooking, EquipmentLoan } from '../types';
 import { formatDateTimeId } from '../utils/labels';
 import { EquipmentCategoryIcon } from './DomainIcons';
 import { Select } from './Select';
+import { equipmentOwnerOptions, filterEquipment } from '../utils/equipmentSearch';
 
 interface EquipmentBookingPageProps {
   store: AppStore;
@@ -99,9 +104,32 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
   preselectEquipmentId,
   onBack,
 }) => {
+  const calendarContainer = useRef<HTMLDivElement>(null);
+  const [daysInView, setDaysInView] = useState(DAYS_IN_VIEW);
+  useEffect(() => {
+    const container = calendarContainer.current;
+    if (!container) return;
+    const measure = () => {
+      const equipmentWidth = window.matchMedia('(min-width: 640px)').matches ? 176 : 144;
+      const availableWidth = container.clientWidth - equipmentWidth - 2;
+      setDaysInView(Math.max(1, Math.min(DAYS_IN_VIEW, Math.floor(availableWidth / 64))));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(container);
+    return () => observer.disconnect();
+  }, []);
+  const dayColumns = { gridTemplateColumns: `repeat(${daysInView}, minmax(0, 1fr))` };
   const today = useMemo(() => startOfDay(new Date()), []);
   const [windowStart, setWindowStart] = useState<Date>(today);
-  const [equipmentFilter, setEquipmentFilter] = useState<string>(preselectEquipmentId ?? 'ALL');
+  const [equipmentQuery, setEquipmentQuery] = useState('');
+  const [ownerFilter, setOwnerFilter] = useState('ALL');
+  const appliedPreselection = useRef<string | null>(null);
+  useEffect(() => {
+    if (!preselectEquipmentId || appliedPreselection.current === preselectEquipmentId) return;
+    const item = store.equipment.find(eq => eq.id === preselectEquipmentId);
+    if (item) { setEquipmentQuery(item.name); appliedPreselection.current = item.id; }
+  }, [preselectEquipmentId, store.equipment]);
   const [bookingModalSeed, setBookingModalSeed] = useState<{
     equipmentId?: string;
     date?: Date;
@@ -109,18 +137,18 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
   const [selectedBooking, setSelectedBooking] = useState<EquipmentBooking | null>(null);
 
   const days = useMemo(
-    () => Array.from({ length: DAYS_IN_VIEW }, (_, i) => addDays(windowStart, i)),
-    [windowStart]
+    () => Array.from({ length: daysInView }, (_, i) => addDays(windowStart, i)),
+    [windowStart, daysInView]
   );
 
   const windowStartMs = windowStart.getTime();
-  const windowEndMs = addDays(windowStart, DAYS_IN_VIEW).getTime();
+  const windowEndMs = addDays(windowStart, daysInView).getTime();
   const windowDurationMs = windowEndMs - windowStartMs;
 
-  const visibleEquipment = useMemo(() => {
-    if (equipmentFilter === 'ALL') return store.equipment;
-    return store.equipment.filter((e) => e.id === equipmentFilter);
-  }, [store.equipment, equipmentFilter]);
+  const ownerOptions = useMemo(() => equipmentOwnerOptions(store.equipment), [store.equipment]);
+  const visibleEquipment = useMemo(() => filterEquipment(store.equipment, equipmentQuery, ownerFilter), [store.equipment, equipmentQuery, ownerFilter]);
+  const visibleEquipmentIds = useMemo(() => new Set(visibleEquipment.map(eq => eq.id)), [visibleEquipment]);
+  const resetFilters = () => { setEquipmentQuery(''); setOwnerFilter('ALL'); };
 
   // Compute timeline bars & vertical lane stacking per equipment
   const barsByEquipment = useMemo(() => {
@@ -138,7 +166,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
         loan?: EquipmentLoan;
       }[] = [];
 
-      // Bookings for this equipment overlapping the 7-day window
+      // Bookings for this equipment overlapping the visible date window
       for (const bk of store.bookings) {
         if (bk.equipmentId !== eq.id) continue;
         const s = parseDateSafe(bk.startAt).getTime();
@@ -211,34 +239,34 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
     return map;
   }, [visibleEquipment, store.bookings, store.loans, windowStartMs, windowEndMs, windowDurationMs]);
 
-  // Bookings overlapping this 7-day window for the quick mobile list below
+  // Bookings overlapping this visible date window for the quick mobile list below
   const windowBookings = useMemo(() => {
     return store.bookings
       .filter((bk) => {
-        if (equipmentFilter !== 'ALL' && bk.equipmentId !== equipmentFilter) return false;
+        if (!visibleEquipmentIds.has(bk.equipmentId)) return false;
         const s = parseDateSafe(bk.startAt).getTime();
         const e = parseDateSafe(bk.endAt).getTime();
         return e > windowStartMs && s < windowEndMs;
       })
       .sort((a, b) => a.startAt.localeCompare(b.startAt));
-  }, [store.bookings, equipmentFilter, windowStartMs, windowEndMs]);
+  }, [store.bookings, visibleEquipmentIds, windowStartMs, windowEndMs]);
 
   const isCurrentTodayWindow = windowStart.getTime() === today.getTime();
 
   return (
-    <div key="equipment-booking" className="space-y-4">
+    <div ref={calendarContainer} key="equipment-booking" className="space-y-4">
       {/* Top Bar */}
       <div className="flex items-center justify-between gap-2">
         <button onClick={onBack} className="btn btn-secondary">
           <ArrowLeft className="w-3.5 h-3.5" />
-          Kembali
+          Beranda
         </button>
 
         <button
           onClick={() =>
             setBookingModalSeed({
               equipmentId:
-                equipmentFilter !== 'ALL' ? equipmentFilter : store.equipment[0]?.id,
+                visibleEquipment[0]?.id,
               date: today,
             })
           }
@@ -273,33 +301,29 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
           </div>
         </div>
 
-        {store.equipment.length > 0 && (
-          <Select
-            value={equipmentFilter}
-            onChange={setEquipmentFilter}
-            ariaLabel="Filter alat"
-            className="w-full max-w-[220px]"
-            options={[
-              { value: 'ALL', label: `Semua Alat (${store.equipment.length})` },
-              ...store.equipment.map((eq) => ({ value: eq.id, label: eq.name })),
-            ]}
-          />
-        )}
       </div>
 
-      {/* Week Range Navigator */}
+      {store.equipment.length > 0 && <section className="booking-equipment-picker" aria-label="Cari dan pilih alat">
+        <div className="booking-equipment-filters">
+          <label className="booking-equipment-search"><span>Cari barang</span><div><Search size={18} aria-hidden="true" /><input type="search" placeholder="Cari nama barang…" value={equipmentQuery} onChange={event => setEquipmentQuery(event.target.value)} /></div></label>
+          <div className="booking-owner-filter"><span id="booking-owner-label">Pemilik</span><Select value={ownerFilter} onChange={setOwnerFilter} ariaLabel="Filter pemilik alat" options={[{ value: 'ALL', label: 'Semua pemilik' }, ...ownerOptions]} /></div>
+        </div>
+        <div className="booking-equipment-summary"><p role="status">{equipmentQuery || ownerFilter !== 'ALL' ? `${visibleEquipment.length} dari ${store.equipment.length} alat` : `Semua alat · ${store.equipment.length} barang`}</p>{(equipmentQuery || ownerFilter !== 'ALL') && <button type="button" onClick={resetFilters}>Reset filter</button>}</div>
+      </section>}
+
+      {/* Date Range Navigator */}
       <div className="card-flat p-2.5 flex items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <button
-            onClick={() => setWindowStart((d) => addDays(d, -7))}
-            aria-label="Minggu sebelumnya"
+            onClick={() => setWindowStart((d) => addDays(d, -daysInView))}
+            aria-label="Rentang sebelumnya"
             className="icon-btn sm ghost"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
           <button
-            onClick={() => setWindowStart((d) => addDays(d, 7))}
-            aria-label="Minggu berikutnya"
+            onClick={() => setWindowStart((d) => addDays(d, daysInView))}
+            aria-label="Rentang berikutnya"
             className="icon-btn sm ghost"
           >
             <ChevronRight className="w-4 h-4" />
@@ -330,18 +354,20 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
             Tambahkan alat dulu di List Alat agar bisa dibooking di kalender.
           </p>
         </div>
+      ) : visibleEquipment.length === 0 ? (
+        <div className="catalog-empty"><Search size={24} /><strong>Barang tidak ditemukan</strong><p>Coba nama barang lain atau pilih semua pemilik.</p><button type="button" className="btn btn-secondary" onClick={resetFilters}>Tampilkan semua alat</button></div>
       ) : (
         <>
           {/* CALENDAR TIMELINE GRID */}
           <div className="card-flat overflow-hidden">
-            <div className="overflow-x-auto">
-              <div className="min-w-[640px]">
+            <div className="booking-calendar-viewport">
+              <div className="min-w-0">
                 {/* Timeline Header Row */}
                 <div className="flex border-b border-[var(--line)] bg-[var(--surface-2)]">
                   <div className="w-36 sm:w-44 shrink-0 sticky left-0 z-20 bg-[var(--surface-2)] border-r border-[var(--line)] px-3.5 py-3 flex items-center">
                     <span className="section-label">Alat</span>
                   </div>
-                  <div className="flex-1 grid grid-cols-7">
+                  <div className="flex-1 min-w-0 grid" style={dayColumns}>
                     {days.map((day) => {
                       const isToday = day.getTime() === today.getTime();
                       const isWeekend = day.getDay() === 0 || day.getDay() === 6;
@@ -384,7 +410,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
                     return (
                       <div key={eq.id} className="flex">
                         {/* Sticky Left Equipment Name */}
-                        <div className="w-36 sm:w-44 shrink-0 sticky left-0 z-10 bg-[var(--card)] border-r border-[var(--line)] px-3 py-2.5 flex items-center gap-2.5">
+                        <button type="button" onClick={() => setBookingModalSeed({ equipmentId: eq.id, date: windowStart })} aria-label={`Pilih ${eq.name} untuk booking`} className="booking-equipment-item w-36 sm:w-44 shrink-0 sticky left-0 z-10 bg-[var(--card)] border-r border-[var(--line)] px-3 py-2.5 flex items-center gap-2.5 text-left">
                           <span className="tile tile-sm tone-neutral">
                             <EquipmentCategoryIcon cat={eq.category} className="w-3.5 h-3.5" />
                           </span>
@@ -396,12 +422,12 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
                               {eq.ownerName}
                             </p>
                           </div>
-                        </div>
+                        </button>
 
-                        {/* 7-Day Track */}
+                        {/* Visible Date Track */}
                         <div
-                          className="flex-1 relative grid grid-cols-7"
-                          style={{ minHeight: `${rowHeightPx}px` }}
+                          className="flex-1 min-w-0 relative grid"
+                          style={{ ...dayColumns, minHeight: `${rowHeightPx}px` }}
                         >
                           {/* Clickable Day Cells (Tap empty cell to book on that date!) */}
                           {days.map((day) => {
@@ -459,14 +485,14 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
             </div>
 
             <div className="px-4 py-2.5 bg-[var(--surface-2)] border-t border-[var(--line)] text-[11px] text-[var(--ink-3)] font-medium">
-              Ketuk kotak tanggal untuk booking cepat · geser ke samping di HP
+              Ketuk tanggal untuk booking · gunakan panah di atas untuk ganti rentang
             </div>
           </div>
 
           {/* COMPACT SCHEDULE LIST FOR THIS WEEK */}
           <div className="space-y-2.5">
             <h3 className="section-label px-1">
-              Jadwal Minggu Ini ({windowBookings.length})
+              Jadwal di Rentang Ini ({windowBookings.length})
             </h3>
 
             {windowBookings.length === 0 ? (
@@ -542,7 +568,6 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
           equipment={store.equipment.find((e) => e.id === selectedBooking.equipmentId)}
           onDelete={async () => {
             await store.deleteBooking(selectedBooking.id);
-            setSelectedBooking(null);
           }}
           onClose={() => setSelectedBooking(null)}
         />
@@ -557,7 +582,7 @@ const CreateBookingModal: React.FC<{
   initialEquipmentId?: string;
   initialDate?: Date;
   onClose: () => void;
-}> = ({ store, initialEquipmentId, initialDate, onClose }) => {
+}> = ({ store, initialEquipmentId, initialDate, onClose: onDismiss }) => {
   const baseDate = initialDate ?? new Date();
   const [equipmentId, setEquipmentId] = useState(
     initialEquipmentId || store.equipment[0]?.id || ''
@@ -610,6 +635,8 @@ const CreateBookingModal: React.FC<{
     !invalidRange &&
     !conflictInfo;
 
+  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss, { blocked: submitting });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
@@ -623,7 +650,7 @@ const CreateBookingModal: React.FC<{
         startAt,
         endAt,
       });
-      onClose();
+      complete();
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan booking.');
     } finally {
@@ -632,7 +659,7 @@ const CreateBookingModal: React.FC<{
   };
 
   return (
-    <div className="modal-overlay">
+    <dialog {...dialogProps} className="animated-modal modal-shell" aria-label="Booking alat">
       <div className="modal-sheet">
         <div className="modal-head">
           <div className="flex items-center gap-2.5">
@@ -689,23 +716,11 @@ const CreateBookingModal: React.FC<{
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="field-label">Mulai *</label>
-              <input
-                type="datetime-local"
-                required
-                value={startAt}
-                onChange={(e) => setStartAt(e.target.value)}
-                className="input"
-              />
+              <DateTimePicker required value={startAt} onChange={setStartAt} label="Mulai booking" />
             </div>
             <div>
               <label className="field-label">Selesai *</label>
-              <input
-                type="datetime-local"
-                required
-                value={endAt}
-                onChange={(e) => setEndAt(e.target.value)}
-                className="input"
-              />
+              <DateTimePicker required value={endAt} onChange={setEndAt} label="Selesai booking" />
             </div>
           </div>
 
@@ -744,7 +759,7 @@ const CreateBookingModal: React.FC<{
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 };
 
@@ -752,10 +767,13 @@ const CreateBookingModal: React.FC<{
 const BookingDetailModal: React.FC<{
   booking: EquipmentBooking;
   equipment?: Equipment;
-  onDelete: () => void;
+  onDelete: () => void | Promise<void>;
   onClose: () => void;
-}> = ({ booking, equipment, onDelete, onClose }) => (
-  <div className="modal-overlay">
+}> = ({ booking, equipment, onDelete, onClose: onDismiss }) => {
+  const [confirmCancellation, setConfirmCancellation] = useState(false);
+  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss);
+  return (
+  <dialog {...dialogProps} className="animated-modal modal-shell modal-shell-narrow" aria-label="Detail booking">
     <div className="modal-sheet narrow">
       <div className="modal-head">
         <div className="min-w-0">
@@ -796,9 +814,7 @@ const BookingDetailModal: React.FC<{
         <div className="flex items-center justify-between gap-2 pt-1">
           <button
             type="button"
-            onClick={() => {
-              if (window.confirm('Batalkan booking ini?')) onDelete();
-            }}
+            onClick={() => setConfirmCancellation(true)}
             className="btn btn-danger-soft"
           >
             <Trash2 className="w-3.5 h-3.5" />
@@ -811,5 +827,7 @@ const BookingDetailModal: React.FC<{
         </div>
       </div>
     </div>
-  </div>
+    {confirmCancellation && <ConfirmDialog title="Batalkan booking?" message={`Booking ${equipment?.name || 'alat'} atas nama ${booking.bookerName} akan dibatalkan. Jadwal ini akan tersedia kembali.`} confirmLabel="Ya, batalkan booking" onConfirm={onDelete} onClose={confirmed => { setConfirmCancellation(false); if (confirmed) complete(); }} />}
+  </dialog>
 );
+};

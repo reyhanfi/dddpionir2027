@@ -1,3 +1,4 @@
+import { useModalMotion } from './useModalMotion';
 import React, { useState } from 'react';
 import { X } from 'lucide-react';
 import { AppStore } from '../store/useAppStore';
@@ -11,7 +12,7 @@ interface AddLinkModalProps {
   onClose: () => void;
 }
 
-export const AddLinkModal: React.FC<AddLinkModalProps> = ({ store, section, onClose }) => {
+export const AddLinkModal: React.FC<AddLinkModalProps> = ({ store, section, onClose: onDismiss }) => {
   const [title, setTitle] = useState('');
   const [url, setUrl] = useState('');
   const [manualKind, setManualKind] = useState<LinkKind | null>(null);
@@ -22,7 +23,10 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({ store, section, onCl
       ? 'jundan'
       : section === 'UMUM'
         ? 'Info & Agenda'
+        : section === 'ALL_DDD' ? 'All DDD'
         : SUBDIVISION_META[section].label;
+
+  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -33,11 +37,11 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({ store, section, onCl
       url: url.trim(),
       kind: detectedKind,
     });
-    onClose();
+    complete();
   };
 
   return (
-    <div className="modal-overlay">
+    <dialog {...dialogProps} className="animated-modal modal-shell" aria-label="Tambah tautan">
       <div className="modal-sheet">
         <div className="modal-head">
           <div className="flex items-center gap-2 min-w-0">
@@ -109,6 +113,6 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({ store, section, onCl
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 };

@@ -259,7 +259,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
       <div className="flex items-center justify-between gap-2">
         <button onClick={onBack} className="btn btn-secondary">
           <ArrowLeft className="w-3.5 h-3.5" />
-          Beranda
+          List Alat
         </button>
 
         <button

@@ -436,7 +436,7 @@ export function App() {
               <EquipmentBookingPage
                 store={store}
                 preselectEquipmentId={currentRoute.preselectEquipmentId}
-                onBack={goHome}
+                onBack={() => navigate({ page: 'EQUIPMENT_LIST' })}
               />
             )}
 
@@ -445,7 +445,7 @@ export function App() {
               <LoanHistoryPage
                 store={store}
                 filterEquipmentId={currentRoute.filterEquipmentId}
-                onBack={goHome}
+                onBack={() => navigate({ page: 'EQUIPMENT_LIST' })}
               />
             )}
             </Suspense>

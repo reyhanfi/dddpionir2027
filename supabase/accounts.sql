@@ -2,7 +2,7 @@
 create table if not exists public.member_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   name text not null check (char_length(trim(name)) between 1 and 40),
-  subdivision text not null check (subdivision in ('DESIGN', 'DEKOR', 'EDITING', 'DOKUM')),
+  subdivision text not null check (subdivision in ('DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL')),
   created_at timestamptz not null default now()
 );
 alter table public.member_profiles enable row level security;

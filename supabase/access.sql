@@ -1,6 +1,6 @@
 -- UMUM tetap menyimpan Info & Agenda lama. ALL_DDD adalah kategori baru.
 alter table public.hub_links drop constraint if exists hub_links_section_check;
-alter table public.hub_links add constraint hub_links_section_check check (section in ('JUNDAN', 'UMUM', 'ALL_DDD', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM'));
+alter table public.hub_links add constraint hub_links_section_check check (section in ('JUNDAN', 'UMUM', 'ALL_DDD', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL'));
 -- Jalankan setelah accounts.sql. Role admin hanya diberikan lewat SQL Editor/server.
 alter table public.member_profiles add column if not exists is_organizer boolean not null default false;
 revoke all on public.member_profiles from authenticated;
@@ -49,3 +49,8 @@ create policy "Admin delete links" on public.hub_links for delete to authenticat
 -- Contoh: ganti alamat email lalu jalankan manual untuk menetapkan admin.
 -- update public.member_profiles set is_organizer = true
 -- where id = (select id from auth.users where email = 'admin@example.com');
+
+-- Internal hanya ditempatkan admin, bukan melalui pendaftaran mandiri.
+drop policy if exists "Internal assigned by admin" on public.member_profiles;
+create policy "Internal assigned by admin" on public.member_profiles as restrictive
+  for insert to authenticated with check (subdivision <> 'INTERNAL' or public.is_ddd_admin());

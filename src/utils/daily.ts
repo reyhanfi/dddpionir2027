@@ -40,7 +40,7 @@ export function streakStats(days: string[], today: string) {
 export function validateAttendance(name: string, subdivision: string, photoUrl: string, day: string, today = dayKey()) {
   if (day !== today) throw new Error('Hari sudah berganti. Buka kembali absen hari ini.');
   if (!name.trim() || name.trim().length > 40) throw new Error('Isi nama peserta, maksimal 40 karakter.');
-  if (!['DESIGN', 'DEKOR', 'EDITING', 'DOKUM'].includes(subdivision)) throw new Error('Pilih subdivisi kamu.');
+  if (!['DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL'].includes(subdivision)) throw new Error('Pilih subdivisi kamu.');
   if (!/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(photoUrl)) throw new Error('Ambil atau unggah foto wajah sebelum mengirim absen (format WebP).');
   if (photoUrl.length > 2800000) throw new Error('Foto terlalu besar. Ambil ulang dengan ukuran lebih kecil.');
 }

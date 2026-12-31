@@ -8,7 +8,7 @@ create table if not exists public.attendance_entries (
   player_id uuid not null references public.attendance_profiles(id),
   day date not null,
   name text not null check (char_length(trim(name)) between 1 and 40),
-  subdivision text not null check (subdivision in ('DESIGN', 'DEKOR', 'EDITING', 'DOKUM')),
+  subdivision text not null check (subdivision in ('DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL')),
   photo_path text not null,
   created_at timestamptz not null default now(),
   primary key (player_id, day)
@@ -46,7 +46,7 @@ begin
     raise exception 'Nama peserta tidak valid';
   end if;
   if p_day is distinct from today then raise exception 'Absen hanya untuk hari ini (WIB)'; end if;
-  if p_subdivision is null or p_subdivision not in ('DESIGN', 'DEKOR', 'EDITING', 'DOKUM') then
+  if p_subdivision is null or p_subdivision not in ('DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL') then
     raise exception 'Subdivisi tidak valid';
   end if;
   if p_photo_path is distinct from (p_player_id::text || '/' || to_char(today, 'YYYY-MM-DD') || '.webp') then

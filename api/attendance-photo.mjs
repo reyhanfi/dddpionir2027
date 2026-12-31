@@ -108,7 +108,7 @@ export function createAttendanceHandler({ env = process.env, fetchImpl = fetch, 
       const { day, photoUrl } = body || {};
       const playerId = user.id;
       const { name, subdivision } = profiles[0];
-      if (!UUID.test(playerId || '') || typeof name !== 'string' || !name.trim() || name.trim().length > 40 || !['DESIGN', 'DEKOR', 'EDITING', 'DOKUM'].includes(subdivision)) throw fail(400, 'Nama atau subdivisi tidak valid.');
+      if (!UUID.test(playerId || '') || typeof name !== 'string' || !name.trim() || name.trim().length > 40 || !['DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL'].includes(subdivision)) throw fail(400, 'Nama atau subdivisi tidak valid.');
       if (day !== todayWib(now())) throw fail(400, 'Absen hanya untuk hari ini (WIB).');
       if (typeof photoUrl !== 'string' || photoUrl.length > 2800000 || !/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/.test(photoUrl)) throw fail(400, 'Foto harus berformat WebP.');
       const bytes = Buffer.from(photoUrl.split(',')[1], 'base64');

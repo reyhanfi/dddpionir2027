@@ -1,4 +1,4 @@
-export type Subdivision = 'DESIGN' | 'DEKOR' | 'EDITING' | 'DOKUM';
+export type Subdivision = 'DESIGN' | 'DEKOR' | 'EDITING' | 'DOKUM' | 'INTERNAL';
 export type LinkSection = 'JUNDAN' | 'UMUM' | 'ALL_DDD' | Subdivision;
 export type LinkKind = 'DOCS' | 'SHEETS' | 'DRIVE' | 'FIGMA' | 'CANVA' | 'OTHER';
 

@@ -6,7 +6,7 @@ import {
   Subdivision,
 } from '../types';
 
-export const SUBDIVISIONS: Subdivision[] = ['DESIGN', 'DEKOR', 'EDITING', 'DOKUM'];
+export const SUBDIVISIONS: Subdivision[] = ['DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL'];
 
 export const SUBDIVISION_META: Record<
   Subdivision,
@@ -24,6 +24,7 @@ export const SUBDIVISION_META: Record<
     label: 'Editing',
     tone: 'tone-teal',
   },
+  INTERNAL: { label: 'Internal', tone: 'tone-neutral' },
   DOKUM: {
     label: 'Dokum',
     tone: 'tone-green',

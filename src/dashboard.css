@@ -134,7 +134,7 @@ button, input, textarea, select { font-family: var(--font); }
 .shortcut-grid button > svg:last-child { margin-left: auto; color: var(--ink-3); flex: none; }
 .shortcut-grid strong { display: block; font-size: 11px; }
 .shortcut-grid small { display: block; font-size: 9px; color: var(--ink-3); margin-top: 3px; }
-.subdivision-shortcuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 20px; }
+.subdivision-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; margin-top: 20px; }
 .subdivision-shortcuts-label { grid-column: 1 / -1; margin-bottom: 2px; font-size: 12px; font-weight: 600; color: var(--ink-3); }
 .subdivision-shortcuts button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink-2); font-size: 12px; min-height: 44px; }
 .subdivision-shortcuts button svg { flex: none; color: var(--accent); }
@@ -530,3 +530,8 @@ html { scrollbar-gutter: stable; }
 .equipment-booking-info { display: grid; gap: 7px; border: 1px solid var(--line); border-radius: 14px; padding: 16px; background: var(--accent-bg); font-size: 13px; }
 .equipment-booking-info span { color: var(--ink-2); font-size: 12px; }
 @media (max-width: 639px) { .catalog-date-field { flex: 1; } }
+
+@media (max-width: 640px) {
+  .subdivision-shortcuts button:last-child:nth-child(even) { grid-column: 1 / -1; }
+  .catalog-filters button:first-child { grid-column: auto; }
+}

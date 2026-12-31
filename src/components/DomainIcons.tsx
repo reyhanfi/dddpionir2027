@@ -15,6 +15,7 @@ import {
   Sparkles,
   Sun,
   Table2,
+  Users,
 } from 'lucide-react';
 import { EquipmentCategory, LinkKind, Subdivision } from '../types';
 
@@ -29,6 +30,8 @@ export const SubdivisionIcon: React.FC<{ sub: Subdivision; className?: string }>
       return <Paintbrush className={className} />;
     case 'EDITING':
       return <Clapperboard className={className} />;
+    case 'INTERNAL':
+      return <Users className={className} />;
     case 'DOKUM':
       return <Camera className={className} />;
   }

@@ -6,7 +6,7 @@
 -- 1. Tabel Link Subdivisi, Info Umum & Jundan (Organizer)
 create table if not exists public.hub_links (
   id text primary key,
-  section text not null check (section in ('JUNDAN', 'UMUM', 'ALL_DDD', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM')),
+  section text not null check (section in ('JUNDAN', 'UMUM', 'ALL_DDD', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL')),
   title text not null,
   url text not null,
   kind text not null default 'OTHER',
@@ -17,7 +17,7 @@ alter table public.hub_links
   drop constraint if exists hub_links_section_check;
 alter table public.hub_links
   add constraint hub_links_section_check
-  check (section in ('JUNDAN', 'UMUM', 'ALL_DDD', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM'));
+  check (section in ('JUNDAN', 'UMUM', 'ALL_DDD', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL'));
 
 -- 2. Tabel Daftar Alat Dokum
 create table if not exists public.equipment (

@@ -59,6 +59,7 @@ test('pemilik digabung, pengembalian tetap dihitung, batas WIB dan duplikat disa
 test('absen wajib nama, subdivisi valid, foto WebP, dan tanggal hari ini', () => {
   const photo = 'data:image/webp;base64,/9j/2Q==';
   assert.doesNotThrow(() => validateAttendance('Ayu', 'DESIGN', photo, '2026-12-31', '2026-12-31'));
+  assert.doesNotThrow(() => validateAttendance('Koordinator', 'INTERNAL', photo, '2026-12-31', '2026-12-31'));
   assert.throws(() => validateAttendance(' ', 'DESIGN', photo, '2026-12-31', '2026-12-31'), /nama/);
   assert.throws(() => validateAttendance('Ayu', 'OTHER', photo, '2026-12-31', '2026-12-31'), /subdivisi/);
   assert.throws(() => validateAttendance('Ayu', 'DESIGN', '', '2026-12-31', '2026-12-31'), /foto/);

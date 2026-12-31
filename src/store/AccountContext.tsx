@@ -55,7 +55,7 @@ function useAccountState() {
   }, [loadProfile]);
   async function saveProfile(name: string, subdivision: Subdivision) {
     if (!supabase || !user) throw new Error('Masuk terlebih dahulu.');
-    if (!name.trim() || name.trim().length > 40 || !['DESIGN', 'DEKOR', 'EDITING', 'DOKUM'].includes(subdivision)) throw new Error('Lengkapi nama dan subdivisi.');
+    if (!name.trim() || name.trim().length > 40 || !['DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL'].includes(subdivision)) throw new Error('Lengkapi nama dan subdivisi.');
     const next = { id: user.id, name: name.trim(), subdivision };
     const result = await supabase.from('member_profiles').upsert(next);
     if (result.error) throw new Error('Profil belum tersimpan. Periksa setup accounts.sql.');

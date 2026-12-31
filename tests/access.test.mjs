@@ -7,13 +7,13 @@ const { outputText } = ts.transpileModule(readFileSync(new URL('../src/utils/acc
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },
 });
 const { canAccessLinkSection, mergeSharedLinks, hasSignedInProfile, requireSignedInProfile } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
-const sections = ['UMUM', 'ALL_DDD', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'JUNDAN'];
+const sections = ['UMUM', 'ALL_DDD', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL', 'JUNDAN'];
 
 test('pengunjung tidak dapat membaca bagian fitur apa pun', () => {
   assert.deepEqual(sections.filter(section => canAccessLinkSection(null, section)), []);
 });
 test('setiap anggota memperoleh subdivisi sendiri dan All DDD, dengan Info Umum tetap terpisah', () => {
-  for (const subdivision of ['DESIGN', 'DEKOR', 'EDITING', 'DOKUM']) {
+  for (const subdivision of ['DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL']) {
     const profile = { subdivision, isOrganizer: false };
     assert.deepEqual(sections.filter(section => canAccessLinkSection(profile, section)), ['UMUM', 'ALL_DDD', subdivision]);
   }

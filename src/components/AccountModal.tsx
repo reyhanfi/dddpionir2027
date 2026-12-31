@@ -49,7 +49,7 @@ export function AccountModal() {
       {account.user && <p className="account-email">Email: {account.user.email}</p>}
       {(register || account.user) && <>
         <label className="game-name">Nama<input required maxLength={40} value={name} onChange={event => setName(event.target.value)} disabled={busy} autoComplete="nickname" /></label>
-        <label className="game-name">Subdivisi<select required aria-label="Subdivisi akun" value={subdivision} onChange={event => setSubdivision(event.target.value as Subdivision)} disabled={busy || Boolean(account.profile)}><option value="">Pilih subdivisi</option>{SUBDIVISIONS.map(sub => <option key={sub} value={sub}>{SUBDIVISION_META[sub].label}</option>)}</select>{account.profile && <small>Perubahan subdivisi melalui admin.</small>}</label>
+        <label className="game-name">Subdivisi<select required aria-label="Subdivisi akun" value={subdivision} onChange={event => setSubdivision(event.target.value as Subdivision)} disabled={busy || Boolean(account.profile)}><option value="">Pilih subdivisi</option>{SUBDIVISIONS.filter(sub => sub !== 'INTERNAL' || account.profile?.subdivision === 'INTERNAL').map(sub => <option key={sub} value={sub}>{SUBDIVISION_META[sub].label}</option>)}</select>{account.profile && <small>Perubahan subdivisi melalui admin.</small>}</label>
       </>}
       {!account.user && <>
         <label className="game-name">Email<input type="email" required value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" disabled={busy} /></label>

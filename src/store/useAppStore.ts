@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { equipmentAvailability, conflictingBooking } from '../utils/equipmentAvailability';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase, uploadEquipmentPhoto } from '../lib/supabase';
 import {
   Equipment,
@@ -12,21 +13,8 @@ import {
   Subdivision,
 } from '../types';
 import { detectLinkKind } from '../utils/labels';
-
-const STORAGE_KEY = 'ddd_pionir_2027_v1';
-const DEVICE_UNLOCK_KEY = 'ddd_pionir_2027_device_unlocked';
-const ORGANIZER_UNLOCK_KEY = 'ddd_pionir_2027_organizer_unlocked';
-
-// Password internal per subdivisi & organizer (ubah di sini atau via Environment Variables Vercel)
-export const SUBDIVISION_PASSWORDS: Record<Subdivision, string> = {
-  DESIGN: import.meta.env.VITE_PASS_DESIGN || 'design27',
-  DEKOR: import.meta.env.VITE_PASS_DEKOR || 'dekor27',
-  EDITING: import.meta.env.VITE_PASS_EDITING || 'editing27',
-  DOKUM: import.meta.env.VITE_PASS_DOKUM || 'dokum27',
-};
-
-export const ORGANIZER_PASSWORD: string =
-  import.meta.env.VITE_PASS_ORGANIZER || 'organizer27';
+import { useAccount } from './AccountContext';
+import { canAccessLinkSection, hasSignedInProfile, requireSignedInProfile } from '../utils/access';
 
 interface PersistedState {
   links: HubLink[];
@@ -42,61 +30,38 @@ const EMPTY_STATE: PersistedState = {
   bookings: [],
 };
 
-function getInitialUnlocked(): Subdivision[] {
-  try {
-    const raw = localStorage.getItem(DEVICE_UNLOCK_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed as Subdivision[];
-    }
-  } catch {
-    // ignore
-  }
-  return [];
-}
-
-function getInitialOrganizer(): boolean {
-  try {
-    return localStorage.getItem(ORGANIZER_UNLOCK_KEY) === 'true';
-  } catch {
-    return false;
-  }
-}
-
-function getLocalState(): PersistedState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<PersistedState>;
-      return {
-        links: Array.isArray(parsed.links) ? parsed.links : [],
-        equipment: Array.isArray(parsed.equipment) ? parsed.equipment : [],
-        loans: Array.isArray(parsed.loans) ? parsed.loans : [],
-        bookings: Array.isArray(parsed.bookings) ? parsed.bookings : [],
-      };
-    }
-  } catch {
-    // ignore
-  }
-  return EMPTY_STATE;
-}
-
 function makeId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
 export function useAppStore() {
-  const [state, setState] = useState<PersistedState>(() =>
-    isSupabaseConfigured ? EMPTY_STATE : getLocalState()
-  );
-  const [unlockedSubdivisions, setUnlockedSubdivisions] =
-    useState<Subdivision[]>(getInitialUnlocked);
-  const [isOrganizer, setIsOrganizer] = useState<boolean>(getInitialOrganizer);
+  const account = useAccount();
+  const authorized = hasSignedInProfile(account.user, account.profile);
+  const [state, setState] = useState<PersistedState>(EMPTY_STATE);
+  const isOrganizer = authorized && account.profile?.isOrganizer === true;
+  const fetchRevision = useRef(0);
+  const activeAccount = useRef<string | null>(null);
+  activeAccount.current = authorized ? account.user!.id : null;
+  const requireAccount = () => {
+    requireSignedInProfile(account.user, account.profile);
+    if (activeAccount.current !== account.user?.id) throw new Error('Sesi akun berubah. Silakan masuk kembali.');
+  };
+  const [availabilityTime, setAvailabilityTime] = useState(Date.now);
+  useEffect(() => {
+    if (!authorized) return;
+    const update = () => setAvailabilityTime(Date.now());
+    update();
+    const timer = window.setInterval(update, 30000);
+    document.addEventListener('visibilitychange', update);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', update); };
+  }, [authorized]);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [syncError, setSyncError] = useState<string | null>(null);
 
   const fetchFromSupabase = useCallback(async () => {
-    if (!supabase) return;
+    const revision = ++fetchRevision.current;
+    const userId = activeAccount.current;
+    if (!supabase || !authorized || !userId) { setState(EMPTY_STATE); setLoading(false); setSyncError(null); return; }
     setLoading(true);
     setSyncError(null);
     try {
@@ -155,19 +120,21 @@ export function useAppStore() {
         createdAt: row.created_at,
       }));
 
+      if (revision !== fetchRevision.current || activeAccount.current !== userId) return;
       setState({ links, equipment, loans, bookings });
     } catch (err) {
+      if (revision !== fetchRevision.current || activeAccount.current !== userId) return;
       const msg = err instanceof Error ? err.message : 'Gagal sinkronisasi ke Supabase';
       setSyncError(msg);
     } finally {
-      setLoading(false);
+      if (revision === fetchRevision.current && activeAccount.current === userId) setLoading(false);
     }
-  }, []);
+  }, [authorized, account.user?.id, account.profile?.subdivision, account.profile?.isOrganizer]);
 
   useEffect(() => {
     const client = supabase;
-    if (!isSupabaseConfigured || !client) return;
-    fetchFromSupabase();
+    if (!authorized || !client) { void fetchFromSupabase(); return; }
+    void fetchFromSupabase();
 
     // Realtime subscription: auto-update across all connected devices
     const channel = client
@@ -195,69 +162,12 @@ export function useAppStore() {
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisible);
-      client.removeChannel(channel);
+      fetchRevision.current++;
+      void client.removeChannel(channel);
     };
   }, [fetchFromSupabase]);
 
-  // Persist locally only when running without Supabase
-  useEffect(() => {
-    if (isSupabaseConfigured) return;
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [state]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(DEVICE_UNLOCK_KEY, JSON.stringify(unlockedSubdivisions));
-    } catch {
-      // ignore
-    }
-  }, [unlockedSubdivisions]);
-
-  useEffect(() => {
-    try {
-      if (isOrganizer) {
-        localStorage.setItem(ORGANIZER_UNLOCK_KEY, 'true');
-      } else {
-        localStorage.removeItem(ORGANIZER_UNLOCK_KEY);
-      }
-    } catch {
-      // ignore
-    }
-  }, [isOrganizer]);
-
-  // --- ORGANIZER ROLE ---
-  const verifyOrganizerPassword = (inputPassword: string): boolean => {
-    if (inputPassword.trim() === ORGANIZER_PASSWORD) {
-      setIsOrganizer(true);
-      return true;
-    }
-    return false;
-  };
-
-  const logoutOrganizer = () => {
-    setIsOrganizer(false);
-  };
-
-  // --- SUBDIVISION PASSWORDS ---
-  const isSubdivisionUnlocked = (sub: Subdivision): boolean => {
-    return unlockedSubdivisions.includes(sub);
-  };
-
-  const verifySubdivisionPassword = (sub: Subdivision, inputPassword: string): boolean => {
-    if (inputPassword.trim() === SUBDIVISION_PASSWORDS[sub]) {
-      setUnlockedSubdivisions((prev) => (prev.includes(sub) ? prev : [...prev, sub]));
-      return true;
-    }
-    return false;
-  };
-
-  const lockSubdivision = (sub: Subdivision) => {
-    setUnlockedSubdivisions((prev) => prev.filter((s) => s !== sub));
-  };
+  useEffect(() => { setState(EMPTY_STATE); }, [account.user?.id, authorized]);
 
   // --- LINKS ---
   const addLink = async (input: {
@@ -266,6 +176,7 @@ export function useAppStore() {
     url: string;
     kind?: LinkKind;
   }) => {
+    requireAccount();
     const normalizedUrl = /^https?:\/\//i.test(input.url) ? input.url : `https://${input.url}`;
     const newLink: HubLink = {
       id: makeId('lnk'),
@@ -295,6 +206,7 @@ export function useAppStore() {
   };
 
   const deleteLink = async (linkId: string) => {
+    requireAccount();
     setState((prev) => ({
       ...prev,
       links: prev.links.filter((l) => l.id !== linkId),
@@ -315,8 +227,10 @@ export function useAppStore() {
   };
 
   const getEquipmentStatus = (equipmentId: string): EquipmentStatus => {
-    return getEquipmentActiveLoan(equipmentId) ? 'DIPINJAM' : 'DI_SEKRE';
+    return equipmentAvailability(equipmentId, state.loans, state.bookings, availabilityTime).status;
   };
+
+  const getEquipmentBooking = (equipmentId: string) => equipmentAvailability(equipmentId, state.loans, state.bookings, availabilityTime).booking;
 
   const addEquipment = async (input: {
     name: string;
@@ -325,6 +239,7 @@ export function useAppStore() {
     ownerContact?: string;
     accessoriesList?: string;
   }) => {
+    requireAccount();
     const newEq: Equipment = {
       id: makeId('eq'),
       ...input,
@@ -352,20 +267,12 @@ export function useAppStore() {
   };
 
   const deleteEquipment = async (equipmentId: string) => {
-    setState((prev) => ({
-      ...prev,
-      equipment: prev.equipment.filter((e) => e.id !== equipmentId),
-      loans: prev.loans.filter((l) => l.equipmentId !== equipmentId),
-      bookings: prev.bookings.filter((b) => b.equipmentId !== equipmentId),
-    }));
-
-    if (supabase) {
-      const { error } = await supabase.from('equipment').delete().eq('id', equipmentId);
-      if (error) {
-        setSyncError(`Gagal hapus alat: ${error.message}`);
-        fetchFromSupabase();
-      }
-    }
+    requireAccount();
+    if (!supabase) throw new Error('Layanan akun belum tersedia.');
+    const { error } = await supabase.from('equipment').delete().eq('id', equipmentId);
+    if (error) throw new Error('Gagal menghapus alat. Coba lagi.');
+    requireAccount();
+    setState(prev => ({ ...prev, equipment: prev.equipment.filter(item => item.id !== equipmentId), loans: prev.loans.filter(item => item.equipmentId !== equipmentId), bookings: prev.bookings.filter(item => item.equipmentId !== equipmentId) }));
   };
 
   const borrowEquipment = async (input: {
@@ -376,7 +283,12 @@ export function useAppStore() {
     pickupConditionNote?: string;
     pickupPhotoUrl: string;
   }) => {
+    requireAccount();
+    const conflict = conflictingBooking(state.bookings, input.equipmentId, input.pickedUpAt, input.dueReturnAt, input.borrowerName);
+    if (conflict) throw new Error(`Jadwal bertabrakan dengan booking ${conflict.bookerName}. Pilih waktu lain.`);
+    if (getEquipmentActiveLoan(input.equipmentId)) throw new Error('Alat masih dipinjam.');
     const publicPhotoUrl = await uploadEquipmentPhoto(input.pickupPhotoUrl, 'pickup');
+    requireAccount();
     const newLoan: EquipmentLoan = {
       id: makeId('ln'),
       equipmentId: input.equipmentId,
@@ -413,7 +325,9 @@ export function useAppStore() {
     returnConditionNote?: string;
     returnPhotoUrl: string;
   }) => {
+    requireAccount();
     const publicPhotoUrl = await uploadEquipmentPhoto(input.returnPhotoUrl, 'return');
+    requireAccount();
     const returnedAt = new Date().toISOString();
     const nextStatus = input.hasIssue ? 'ISSUE_REPORTED' : 'RETURNED';
 
@@ -456,6 +370,7 @@ export function useAppStore() {
     startAt: string;
     endAt: string;
   }) => {
+    requireAccount();
     const newBooking: EquipmentBooking = {
       id: makeId('bk'),
       ...input,
@@ -484,39 +399,29 @@ export function useAppStore() {
   };
 
   const deleteBooking = async (bookingId: string) => {
-    setState((prev) => ({
-      ...prev,
-      bookings: prev.bookings.filter((b) => b.id !== bookingId),
-    }));
-
-    if (supabase) {
-      const { error } = await supabase.from('equipment_bookings').delete().eq('id', bookingId);
-      if (error) {
-        setSyncError(`Gagal hapus booking: ${error.message}`);
-        fetchFromSupabase();
-      }
-    }
+    requireAccount();
+    if (!supabase) throw new Error('Layanan akun belum tersedia.');
+    const { error } = await supabase.from('equipment_bookings').delete().eq('id', bookingId);
+    if (error) throw new Error('Gagal membatalkan booking. Coba lagi.');
+    requireAccount();
+    setState(prev => ({ ...prev, bookings: prev.bookings.filter(item => item.id !== bookingId) }));
   };
 
   return {
-    links: state.links,
-    equipment: state.equipment,
-    loans: state.loans,
-    bookings: state.bookings,
+    links: state.links.filter(link => canAccessLinkSection(account.profile, link.section)),
+    equipment: authorized ? state.equipment : [],
+    loans: authorized ? state.loans : [],
+    bookings: authorized ? state.bookings : [],
     loading,
     syncError,
     isCloudConnected: isSupabaseConfigured,
     refreshData: fetchFromSupabase,
     isOrganizer,
-    verifyOrganizerPassword,
-    logoutOrganizer,
-    isSubdivisionUnlocked,
-    verifySubdivisionPassword,
-    lockSubdivision,
     addLink,
     deleteLink,
     getEquipmentActiveLoan,
     getEquipmentStatus,
+    getEquipmentBooking,
     addEquipment,
     deleteEquipment,
     borrowEquipment,

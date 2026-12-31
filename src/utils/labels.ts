@@ -61,6 +61,7 @@ export const EQUIPMENT_STATUS_META: Record<
     label: 'Dipinjam',
     tone: 'warn',
   },
+  DIBOOKING: { label: 'Dibooking', tone: 'warn' },
 };
 
 export const LOAN_STATUS_META: Record<LoanStatus, { label: string; tone: 'good' | 'warn' | 'crit' }> = {

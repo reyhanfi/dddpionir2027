@@ -1,3 +1,4 @@
+import { useModalMotion } from './useModalMotion';
 import React, { useState } from 'react';
 import { Eye, EyeOff, Lock, LogOut, ShieldCheck, X } from 'lucide-react';
 
@@ -12,23 +13,25 @@ export const OrganizerLockModal: React.FC<OrganizerLockModalProps> = ({
   isOrganizer,
   onVerify,
   onLogout,
-  onClose,
+  onClose: onDismiss,
 }) => {
   const [password, setPassword] = useState('');
   const [showPwd, setShowPwd] = useState(false);
   const [error, setError] = useState(false);
 
+  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (onVerify(password)) {
-      onClose();
+      complete();
     } else {
       setError(true);
     }
   };
 
   return (
-    <div className="modal-overlay">
+    <dialog {...dialogProps} className="animated-modal modal-shell modal-shell-narrow" aria-label="Akses organizer">
       <div className="modal-sheet narrow">
         <div className="modal-head">
           <div className="flex items-center gap-2.5">
@@ -56,7 +59,7 @@ export const OrganizerLockModal: React.FC<OrganizerLockModalProps> = ({
                 type="button"
                 onClick={() => {
                   onLogout();
-                  onClose();
+                  complete();
                 }}
                 className="btn btn-danger-soft"
               >
@@ -113,6 +116,6 @@ export const OrganizerLockModal: React.FC<OrganizerLockModalProps> = ({
           </form>
         )}
       </div>
-    </div>
+    </dialog>
   );
 };

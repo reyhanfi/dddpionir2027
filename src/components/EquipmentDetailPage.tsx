@@ -1,4 +1,8 @@
-import React, { useState } from 'react';
+import { DateTimePicker } from './DateTimePicker';
+import { ConfirmDialog } from './ConfirmDialog';
+import { ProtectedPhoto } from './ProtectedPhoto';
+import { useModalMotion } from './useModalMotion';
+import React, { useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -42,10 +46,15 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
   onOpenBooking,
   onOpenEquipmentHistory,
 }) => {
-  const equipment = store.equipment.find((e) => e.id === equipmentId);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const foundEquipment = store.equipment.find((e) => e.id === equipmentId);
+  const previousEquipment = useRef(foundEquipment);
+  if (foundEquipment) previousEquipment.current = foundEquipment;
+  const equipment = foundEquipment || (confirmDelete ? previousEquipment.current : undefined);
   const [showBorrowModal, setShowBorrowModal] = useState(false);
   const [showReturnModal, setShowReturnModal] = useState(false);
   const [zoomPhoto, setZoomPhoto] = useState<string | null>(null);
+  const zoomMotion = useModalMotion(() => setZoomPhoto(null), { open: Boolean(zoomPhoto) });
 
   if (!equipment) {
     return (
@@ -62,18 +71,13 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
   }
 
   const activeLoan = store.getEquipmentActiveLoan(equipment.id);
-  const status = activeLoan ? 'DIPINJAM' : 'DI_SEKRE';
+  const status = store.getEquipmentStatus(equipment.id);
+  const booking = store.getEquipmentBooking(equipment.id);
   const statusMeta = EQUIPMENT_STATUS_META[status];
   const historyCount = store.loans.filter((l) => l.equipmentId === equipment.id).length;
   const overdue = activeLoan ? isOverdueDate(activeLoan.dueReturnAt) : false;
 
-  const handleDeleteEquipment = () => {
-    if (status === 'DIPINJAM') return;
-    if (window.confirm(`Hapus "${equipment.name}" dari daftar alat?`)) {
-      store.deleteEquipment(equipment.id);
-      onBack();
-    }
-  };
+  const handleDeleteEquipment = () => { if (status !== 'DIPINJAM') setConfirmDelete(true); };
 
   return (
     <div key={`equipment-${equipment.id}`} className="space-y-4 lg:mx-auto lg:max-w-2xl">
@@ -140,6 +144,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
         </div>
       </div>
 
+      {booking && <div className="equipment-booking-info"><strong>{status === 'DIBOOKING' ? 'Booking sedang berlangsung' : 'Booking berikutnya'}</strong><span>{booking.bookerName} · {formatDateTimeId(booking.startAt)} – {formatDateTimeId(booking.endAt)}</span></div>}
       {/* Active Loan Info */}
       {activeLoan && (
         <div className="card-flat p-4 space-y-3 tone-amber">
@@ -184,7 +189,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
             onClick={() => setZoomPhoto(activeLoan.pickupPhotoUrl)}
             className="w-full relative rounded-[14px] overflow-hidden border border-[var(--line)] h-40 bg-[var(--hero-hill)] cursor-pointer group"
           >
-            <img
+            <ProtectedPhoto
               src={activeLoan.pickupPhotoUrl}
               alt="Foto Pengambilan"
               className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
@@ -203,7 +208,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
       )}
 
       {/* Primary Action Button */}
-      {status === 'DI_SEKRE' ? (
+      {!activeLoan ? (
         <button
           onClick={() => setShowBorrowModal(true)}
           className="btn btn-primary btn-lg btn-block"
@@ -281,18 +286,12 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
         />
       )}
 
-      {zoomPhoto && (
-        <div
-          onClick={() => setZoomPhoto(null)}
-          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4 cursor-pointer"
-        >
-          <img
-            src={zoomPhoto}
-            alt="Zoom Foto"
-            className="max-w-full max-h-[85vh] rounded-[20px] object-contain"
-          />
-        </div>
-      )}
+      {confirmDelete && <ConfirmDialog title="Hapus alat?" message={`${equipment.name} akan dihapus dari daftar, beserta jadwal dan riwayat terkait.`} confirmLabel="Ya, hapus alat" onConfirm={() => store.deleteEquipment(equipment.id)} onClose={confirmed => { setConfirmDelete(false); if (confirmed) onBack(); }} />}
+      {zoomPhoto && <dialog {...zoomMotion.dialogProps} className="photo-dialog animated-modal" aria-label="Foto kondisi alat">
+        <div className="photo-dialog-head"><h3>Foto kondisi alat</h3><button type="button" className="icon-btn" aria-label="Tutup foto alat" onClick={zoomMotion.close}><X size={20} /></button></div>
+        <ProtectedPhoto src={zoomPhoto} alt="Foto kondisi alat" />
+      </dialog>}
+
     </div>
   );
 };
@@ -301,7 +300,7 @@ const BorrowFormModal: React.FC<{
   store: AppStore;
   equipment: Equipment;
   onClose: () => void;
-}> = ({ store, equipment, onClose }) => {
+}> = ({ store, equipment, onClose: onDismiss }) => {
   const [borrowerName, setBorrowerName] = useState('');
   const [pickedUpAt, setPickedUpAt] = useState(() => getDateTimeLocalOffset(0));
   const [dueReturnAt, setDueReturnAt] = useState(() => getDateTimeLocalOffset(1));
@@ -317,6 +316,8 @@ const BorrowFormModal: React.FC<{
     Boolean(dueReturnAt) &&
     Boolean(pickupPhotoUrl);
 
+  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss, { blocked: submitting });
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!canSubmit) return;
@@ -331,7 +332,7 @@ const BorrowFormModal: React.FC<{
         pickupConditionNote: pickupConditionNote.trim() || undefined,
         pickupPhotoUrl,
       });
-      onClose();
+      complete();
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan peminjaman.');
     } finally {
@@ -340,7 +341,7 @@ const BorrowFormModal: React.FC<{
   };
 
   return (
-    <div className="modal-overlay">
+    <dialog {...dialogProps} className="animated-modal modal-shell" aria-label="Pinjam alat">
       <div className="modal-sheet">
         <div className="modal-head">
           <div className="min-w-0">
@@ -369,23 +370,11 @@ const BorrowFormModal: React.FC<{
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="field-label">Kapan Diambil *</label>
-              <input
-                type="datetime-local"
-                required
-                value={pickedUpAt}
-                onChange={(e) => setPickedUpAt(e.target.value)}
-                className="input"
-              />
+              <DateTimePicker required value={pickedUpAt} onChange={setPickedUpAt} label="Tanggal pengambilan" />
             </div>
             <div>
               <label className="field-label">Kapan Dikembalikan *</label>
-              <input
-                type="datetime-local"
-                required
-                value={dueReturnAt}
-                onChange={(e) => setDueReturnAt(e.target.value)}
-                className="input"
-              />
+              <DateTimePicker required value={dueReturnAt} onChange={setDueReturnAt} label="Tanggal pengembalian" />
             </div>
           </div>
 
@@ -428,7 +417,7 @@ const BorrowFormModal: React.FC<{
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 };
 
@@ -437,7 +426,7 @@ const ReturnFormModal: React.FC<{
   equipment: Equipment;
   loan: EquipmentLoan;
   onClose: () => void;
-}> = ({ store, equipment, loan, onClose }) => {
+}> = ({ store, equipment, loan, onClose: onDismiss }) => {
   const [hasIssue, setHasIssue] = useState(false);
   const [returnConditionNote, setReturnConditionNote] = useState('');
   const [returnPhotoUrl, setReturnPhotoUrl] = useState('');
@@ -445,6 +434,8 @@ const ReturnFormModal: React.FC<{
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const canSubmit = !submitting && Boolean(returnPhotoUrl);
+
+  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss, { blocked: submitting });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -458,7 +449,7 @@ const ReturnFormModal: React.FC<{
         returnConditionNote: returnConditionNote.trim() || 'Kembali ke sekre dalam kondisi baik',
         returnPhotoUrl,
       });
-      onClose();
+      complete();
     } catch (err) {
       setSubmitError(err instanceof Error ? err.message : 'Gagal menyimpan pengembalian.');
     } finally {
@@ -467,7 +458,7 @@ const ReturnFormModal: React.FC<{
   };
 
   return (
-    <div className="modal-overlay">
+    <dialog {...dialogProps} className="animated-modal modal-shell" aria-label="Kembalikan alat">
       <div className="modal-sheet">
         <div className="modal-head">
           <div className="min-w-0">
@@ -552,6 +543,6 @@ const ReturnFormModal: React.FC<{
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 };

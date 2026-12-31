@@ -1,3 +1,4 @@
+import { useModalMotion } from './useModalMotion';
 import React, { useState } from 'react';
 import {
   ArrowLeft,
@@ -11,6 +12,7 @@ import {
 import { AppStore } from '../store/useAppStore';
 import { EquipmentCategory, EquipmentStatus } from '../types';
 import {
+  formatDateTimeId,
   EQUIPMENT_CATEGORY_LABEL,
   EQUIPMENT_STATUS_META,
 } from '../utils/labels';
@@ -58,7 +60,8 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
   const diSekreCount = store.equipment.filter(
     (eq) => store.getEquipmentStatus(eq.id) === 'DI_SEKRE'
   ).length;
-  const dipinjamCount = store.equipment.length - diSekreCount;
+  const dipinjamCount = store.equipment.filter(eq => store.getEquipmentStatus(eq.id) === 'DIPINJAM').length;
+  const dibookingCount = store.equipment.filter(eq => store.getEquipmentStatus(eq.id) === 'DIBOOKING').length;
   const hasActiveFilter =
     statusFilter !== 'ALL' || categoryFilter !== 'ALL' || Boolean(searchQuery.trim());
 
@@ -88,18 +91,19 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
               List Alat
             </h2>
             <p className="meta-text mt-0.5">
-              {diSekreCount} di sekre · {dipinjamCount} dipinjam
+              {diSekreCount} tersedia · {dibookingCount} dibooking · {dipinjamCount} dipinjam
             </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 overflow-hidden rounded-[14px] border border-[var(--line)] bg-[var(--card)]">
+        <div className="grid grid-cols-3 overflow-hidden rounded-[14px] border border-[var(--line)] bg-[var(--card)]">
           <div className="p-3 border-r border-[var(--line)]">
             <p className="info-label">Di Sekre</p>
             <p className="mt-1 text-[24px] font-semibold leading-none tracking-[-0.03em] text-[var(--accent-text)]">
               {diSekreCount}
             </p>
           </div>
+          <div className="p-3 border-r border-[var(--line)]"><p className="info-label">Dibooking</p><p className="mt-1 text-[24px] font-semibold leading-none text-[var(--warn-ink)]">{dibookingCount}</p></div>
           <div className="p-3">
             <p className="info-label">Dipinjam</p>
             <p className="mt-1 text-[24px] font-semibold leading-none tracking-[-0.03em] text-[var(--warn-ink)]">
@@ -218,6 +222,7 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
           items.map((eq) => {
             const status = store.getEquipmentStatus(eq.id);
             const statusMeta = EQUIPMENT_STATUS_META[status];
+            const booking = store.getEquipmentBooking(eq.id);
             return (
               <button
                 key={eq.id}
@@ -235,6 +240,7 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
                       {eq.name}
                     </p>
                     <p className="text-[12px] text-[var(--ink-3)] truncate mt-0.5">{eq.ownerName}</p>
+                    {booking && <p className="equipment-booking-note">{status === 'DIBOOKING' ? 'Dibooking' : 'Booking berikutnya'} · {formatDateTimeId(booking.startAt)}–{formatDateTimeId(booking.endAt)}</p>}
                   </div>
                 </div>
 
@@ -260,13 +266,15 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
 
 const AddEquipmentModal: React.FC<{ store: AppStore; onClose: () => void }> = ({
   store,
-  onClose,
+  onClose: onDismiss,
 }) => {
   const [name, setName] = useState('');
   const [ownerName, setOwnerName] = useState('');
   const [ownerContact, setOwnerContact] = useState('');
   const [category, setCategory] = useState<EquipmentCategory>('CAMERA');
   const [accessoriesList, setAccessoriesList] = useState('');
+
+  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -278,11 +286,11 @@ const AddEquipmentModal: React.FC<{ store: AppStore; onClose: () => void }> = ({
       category,
       accessoriesList: accessoriesList.trim() || undefined,
     });
-    onClose();
+    complete();
   };
 
   return (
-    <div className="modal-overlay">
+    <dialog {...dialogProps} className="animated-modal modal-shell" aria-label="Tambah alat">
       <div className="modal-sheet">
         <div className="modal-head">
           <h3 className="text-[15px] font-semibold text-[var(--ink)]">Tambah Alat Baru</h3>
@@ -363,6 +371,6 @@ const AddEquipmentModal: React.FC<{ store: AppStore; onClose: () => void }> = ({
           </div>
         </form>
       </div>
-    </div>
+    </dialog>
   );
 };

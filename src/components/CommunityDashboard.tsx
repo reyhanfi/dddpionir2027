@@ -1,16 +1,16 @@
 import { useModalMotion } from './useModalMotion';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Flame, Camera, Images, Trophy, X } from 'lucide-react';
+import { ArrowRight, Check, Flame, Camera, Images, X } from 'lucide-react';
 import { useDailyStore } from '../store/useDailyStore';
 import { useAccount } from '../store/AccountContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { HeroCarousel } from './HeroCarousel';
 import { CameraCapture } from './CameraCapture';
 import { AttendanceCatalog } from './AttendanceCatalog';
-import { RankingsSkeleton, StreakSkeleton } from './Skeleton';
+import { StreakSkeleton } from './Skeleton';
 import { SUBDIVISIONS, SUBDIVISION_META } from '../utils/labels';
 import { Subdivision } from '../types';
-import { dayKey, streakRanking, streakStats, weekStart, dailyPhotoCount, MAX_DAILY_PHOTOS } from '../utils/daily';
+import { dayKey, streakStats, dailyPhotoCount, MAX_DAILY_PHOTOS } from '../utils/daily';
 
 interface CommunityDashboardProps {
   onSeeAllPhotos?: () => void;
@@ -29,13 +29,11 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
   const attendanceMotion = useModalMotion(() => setPlaying(false), { open: playing, blocked: daily.saving });
   const limitMotion = useModalMotion(() => setLimitOpen(false), { open: limitOpen });
 
-  const start = weekStart(today);
   const myDays = daily.completions.filter(c => c.playerId === daily.player.id).map(c => c.day);
   const stats = streakStats(myDays, today);
   const todayPhotos = dailyPhotoCount(daily.completions, daily.player.id, today);
   const done = todayPhotos >= MAX_DAILY_PHOTOS;
   const streakActive = todayPhotos > 0;
-  const streaks = streakRanking(daily.players, daily.completions, start, today);
 
   useEffect(() => {
     const timer = window.setInterval(() => setToday(dayKey()), 15000);
@@ -105,41 +103,6 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
           </button>
         </div>
       )}
-    </section>
-
-    <section className="weekly-section" aria-labelledby="streak-board-title">
-      <div className="weekly-heading">
-        <h2 id="streak-board-title">Leaderboard Streak <Flame size={20} /></h2>
-      </div>
-      <div className="weekly-board streak-leaderboard">
-        {daily.loading ? (
-          <RankingsSkeleton />
-        ) : daily.error ? (
-          <div className="board-empty board-empty-compact">Peringkat belum tersedia.</div>
-        ) : streaks.length === 0 ? (
-          <div className="board-empty board-empty-compact">
-            <Trophy size={22} />
-            <strong>Belum ada streak minggu ini</strong>
-          </div>
-        ) : (
-          streaks.map((row) => {
-            const rank = streaks.findIndex(item => item.score === row.score) + 1;
-            return (
-              <div className="rank-row" key={row.id}>
-                <span className="rank-position" data-first={rank === 1 || undefined}>
-                  {rank === 1 ? <Trophy size={16} /> : String(rank).padStart(2, '0')}
-                </span>
-                <span className="rank-avatar">{row.name.slice(0, 2).toUpperCase()}</span>
-                <span className="rank-name">
-                  {row.name}
-                  {row.id === daily.player.id && <small>Kamu</small>}
-                </span>
-                <strong className="rank-score">{row.score}<span>hari</span></strong>
-              </div>
-            );
-          })
-        )}
-      </div>
     </section>
 
     {playing && <dialog {...attendanceMotion.dialogProps} aria-labelledby="game-title" className="daily-dialog animated-modal attendance-dialog">

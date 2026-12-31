@@ -10,12 +10,14 @@ import {
   Menu,
   RefreshCw,
   ShieldCheck,
+  Trophy,
   X,
 } from 'lucide-react';
 import { SubdivisionIcon } from './components/DomainIcons';
 const dddLogo = '/media/ddd-logo.webp';
 import { CommunityDashboard } from './components/CommunityDashboard';
 import { AccountModal } from './components/AccountModal';
+import { StreakLeaderboardModal } from './components/StreakLeaderboardModal';
 import { useAccount } from './store/AccountContext';
 const EquipmentBookingPage = lazy(() => import('./components/EquipmentBookingPage').then(module => ({ default: module.EquipmentBookingPage })));
 const EquipmentDetailPage = lazy(() => import('./components/EquipmentDetailPage').then(module => ({ default: module.EquipmentDetailPage })));
@@ -45,6 +47,7 @@ export function App() {
   const [navDir, setNavDir] = useState<'forward' | 'back'>('forward');
   const hasNavigated = useRef(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false);
   const [mobileLayout, setMobileLayout] = useState(() => window.matchMedia('(max-width: 1023px)').matches);
   const mobileNavTrigger = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
@@ -334,6 +337,15 @@ export function App() {
               {!account.profile && !accountPending && <button className="account-button" onClick={openAccount}>{account.user ? 'Lengkapi profil' : 'Masuk / Daftar'}</button>}
               <PwaControls />
 
+              <button
+                type="button"
+                onClick={() => setLeaderboardOpen(true)}
+                title="Leaderboard streak"
+                aria-label="Leaderboard streak"
+                className="icon-btn"
+              >
+                <Trophy className="w-4 h-4" />
+              </button>
 
               <button
                 type="button"
@@ -442,6 +454,7 @@ export function App() {
       </div>
 
       <AccountModal />
+      <StreakLeaderboardModal open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} />
 
     </div>
   );

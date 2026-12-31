@@ -1,6 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+import { clearPrivatePhotoCache } from '../lib/privatePhotos';
 import { Subdivision } from '../types';
 
 export interface MemberProfile { id: string; name: string; subdivision: Subdivision; isOrganizer: boolean }
@@ -35,6 +36,9 @@ function useAccountState() {
       if (revision === profileRevision.current) setLoading(false);
     }
   }, []);
+  useEffect(() => {
+    clearPrivatePhotoCache();
+  }, [user?.id]);
   useEffect(() => {
     const client = supabase;
     if (!client) return;

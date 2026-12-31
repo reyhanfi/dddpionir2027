@@ -5,6 +5,7 @@ import { Camera, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { DailyCompletion } from '../utils/daily';
 import { SUBDIVISION_META } from '../utils/labels';
 import { CatalogSkeleton } from './Skeleton';
+import { prefetchPrivatePhoto } from '../lib/privatePhotos';
 
 const SWIPE_THRESHOLD = 48;
 
@@ -40,6 +41,14 @@ export function AttendanceCatalog({ entries, date, playerId, loading, error }: {
   useEffect(() => {
     if (activeIndex >= total && total > 0) setActiveIndex(total - 1);
   }, [activeIndex, total]);
+
+  useEffect(() => {
+    if (total <= 1) return;
+    for (const step of [-1, 1]) {
+      const entry = filtered[(safeIndex + step + total) % total];
+      if (entry) prefetchPrivatePhoto(entry.photoUrl);
+    }
+  }, [safeIndex, total, date, entries]);
 
   const markUnavailable = (url: string) => setFailedPhotos(previous => new Set(previous).add(url));
 

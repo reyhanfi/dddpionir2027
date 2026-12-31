@@ -29,6 +29,8 @@ function json(res, status, body) {
 
 export function createAttendanceHandler({ env = process.env, fetchImpl = fetch, now = () => new Date() } = {}) {
   let token = null;
+  const metadataCache = new Map();
+  const METADATA_TTL = 5 * 60 * 1000;
   const serverKey = () => env.SUPABASE_SECRET_KEY?.trim() || env.SUPABASE_SERVICE_ROLE_KEY?.trim();
   async function googleToken() {
     if (token && token.expires > Date.now() + 60000) return token.value;
@@ -63,6 +65,17 @@ export function createAttendanceHandler({ env = process.env, fetchImpl = fetch, 
     try { await fetchImpl(`${DRIVE}/${id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(10000) }); }
     catch { /* A temporary orphan can be cleaned up in the dedicated Drive folder. */ }
   }
+  async function driveMetadata(id, accessToken) {
+    const hit = metadataCache.get(id);
+    if (hit && hit.expires > Date.now()) return hit.value;
+    const response = await fetchImpl(`${DRIVE}/${id}?fields=parents,mimeType,trashed&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(20000) });
+    if (!response.ok) throw fail(404, 'Foto tidak tersedia di Drive.');
+    const file = await response.json();
+    const value = { parents: file.parents, mimeType: file.mimeType, trashed: file.trashed };
+    metadataCache.set(id, { value, expires: Date.now() + METADATA_TTL });
+    if (metadataCache.size > 200) metadataCache.delete(metadataCache.keys().next().value);
+    return value;
+  }
   return async function handler(req, res) {
     if (!['GET', 'POST'].includes(req.method)) { res.setHeader('Allow', 'GET, POST'); return json(res, 405, { error: 'Metode tidak didukung.' }); }
     try {
@@ -75,33 +88,63 @@ export function createAttendanceHandler({ env = process.env, fetchImpl = fetch, 
       if (req.method === 'POST' && origin && (allowed ? origin !== allowed : new URL(origin).host !== req.headers?.host)) throw fail(403, 'Kirim absen melalui website DDD.');
       const bearer = req.headers?.authorization;
       if (!bearer?.startsWith('Bearer ')) throw fail(401, 'Masuk terlebih dahulu untuk mengakses foto absen.');
-      const authResponse = await fetchImpl(`${env.SUPABASE_URL || env.VITE_SUPABASE_URL}/auth/v1/user`, { headers: { apikey: serverKey(), Authorization: bearer }, signal: AbortSignal.timeout(20000) });
+      const supabaseUrl = env.SUPABASE_URL || env.VITE_SUPABASE_URL;
+      // GET requests do not depend on the Drive token for auth; prepare it in parallel.
+      const driveTokenPromise = req.method === 'GET' ? googleToken() : null;
+      if (driveTokenPromise) driveTokenPromise.catch(() => {});
+      const authResponse = await fetchImpl(`${supabaseUrl}/auth/v1/user`, { headers: { apikey: serverKey(), Authorization: bearer }, signal: AbortSignal.timeout(20000) });
       if (!authResponse.ok) throw fail(401, 'Sesi berakhir. Silakan masuk lagi.');
       const user = await authResponse.json();
       if (!UUID.test(user.id || '')) throw fail(401, 'Sesi akun tidak valid.');
-      const profiles = await database(`member_profiles?id=eq.${encodeURIComponent(user.id)}&select=id,name,subdivision&limit=1`);
-      if (!profiles?.length) throw fail(400, 'Lengkapi profil akun terlebih dahulu.');
       if (req.method === 'GET') {
         const id = String(req.query?.id || '');
         if (!FILE_ID.test(id)) throw fail(400, 'ID foto tidak valid.');
-        const entries = await database(`attendance_entries?photo_drive_id=eq.${encodeURIComponent(id)}&select=photo_drive_id&limit=1`);
+        const [profiles, entries, accessToken] = await Promise.all([
+          database(`member_profiles?id=eq.${encodeURIComponent(user.id)}&select=id,name,subdivision&limit=1`),
+          database(`attendance_entries?photo_drive_id=eq.${encodeURIComponent(id)}&select=photo_drive_id&limit=1`),
+          driveTokenPromise,
+        ]);
+        if (!profiles?.length) throw fail(400, 'Lengkapi profil akun terlebih dahulu.');
         if (!entries?.length) throw fail(404, 'Foto tidak ditemukan.');
-        const accessToken = await googleToken();
-        const headers = { Authorization: `Bearer ${accessToken}` };
-        const meta = await fetchImpl(`${DRIVE}/${id}?fields=parents,mimeType,trashed&supportsAllDrives=true`, { headers, signal: AbortSignal.timeout(20000) });
-        if (!meta.ok) throw fail(404, 'Foto tidak tersedia di Drive.');
-        const file = await meta.json();
+        const file = await driveMetadata(id, accessToken);
         if (file.trashed || file.mimeType !== 'image/webp' || !file.parents?.includes(env.GOOGLE_DRIVE_FOLDER_ID)) throw fail(404, 'Foto tidak ditemukan.');
-        const image = await fetchImpl(`${DRIVE}/${id}?alt=media&supportsAllDrives=true`, { headers, signal: AbortSignal.timeout(20000) });
+        const image = await fetchImpl(`${DRIVE}/${id}?alt=media&supportsAllDrives=true`, { headers: { Authorization: `Bearer ${accessToken}` }, signal: AbortSignal.timeout(20000) });
         if (!image.ok) throw fail(502, 'Foto gagal dimuat dari Drive.');
-        const bytes = Buffer.from(await image.arrayBuffer());
-        if (bytes.length > MAX_BYTES) throw fail(413, 'Foto melebihi batas ukuran.');
+        const declared = Number(image.headers?.get?.('content-length') || 0);
+        if (declared > MAX_BYTES) throw fail(413, 'Foto melebihi batas ukuran.');
         res.statusCode = 200;
         res.setHeader('Content-Type', 'image/webp');
         res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Cache-Control', 'private, no-store');
+        if (image.body && typeof image.body.getReader === 'function' && typeof res.write === 'function' && typeof res.on === 'function') {
+          const reader = image.body.getReader();
+          let size = 0;
+          try {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              size += value.byteLength;
+              if (size > MAX_BYTES) throw fail(413, 'Foto melebihi batas ukuran.');
+              if (!res.write(Buffer.from(value.buffer, value.byteOffset, value.byteLength))) {
+                await new Promise((resolve, reject) => {
+                  res.once('drain', resolve);
+                  res.once('error', reject);
+                });
+              }
+            }
+            res.end();
+            return;
+          } catch (streamError) {
+            try { res.destroy?.(streamError); } catch { /* Connection already closed. */ }
+            return;
+          }
+        }
+        const bytes = Buffer.from(await image.arrayBuffer());
+        if (bytes.length > MAX_BYTES) throw fail(413, 'Foto melebihi batas ukuran.');
         return res.end(bytes);
       }
+      const profiles = await database(`member_profiles?id=eq.${encodeURIComponent(user.id)}&select=id,name,subdivision&limit=1`);
+      if (!profiles?.length) throw fail(400, 'Lengkapi profil akun terlebih dahulu.');
       if (Number(req.headers?.['content-length'] || 0) > 2801000) throw fail(413, 'Foto terlalu besar.');
       let body;
       try { body = typeof req.body === 'string' ? JSON.parse(req.body) : req.body; } catch { throw fail(400, 'Data absen tidak valid.'); }

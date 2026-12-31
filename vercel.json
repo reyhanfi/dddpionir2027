@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/attendance-photo.mjs": {
+      "regions": ["sin1"]
+    }
+  },
   "headers": [
     {
       "source": "/sw.js",

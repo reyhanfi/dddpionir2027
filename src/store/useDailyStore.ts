@@ -50,6 +50,7 @@ export function useDailyStore() {
   const [error, setError] = useState('');
   const savingRef = useRef(false);
   const hasLoaded = useRef(false);
+  const channelTopic = useRef(`attendance-events-${crypto.randomUUID()}`).current;
 
   const refresh = useCallback(async () => {
     const identity = accountId.current;
@@ -79,7 +80,7 @@ export function useDailyStore() {
     void refresh();
     const client = supabase;
     if (!authorized) return;
-    const channel = client?.channel('attendance-events')
+    const channel = client?.channel(channelTopic)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_entries' }, () => void refresh())
       .on('postgres_changes', { event: '*', schema: 'public', table: 'attendance_profiles' }, () => void refresh())
       .subscribe();
@@ -92,7 +93,7 @@ export function useDailyStore() {
       window.removeEventListener('storage', storage);
       if (client && channel) void client.removeChannel(channel);
     };
-  }, [refresh]);
+  }, [refresh, channelTopic]);
 
   async function complete(name: string, subdivision: Subdivision, photoUrl: string, day: string) {
     if (savingRef.current) return false;

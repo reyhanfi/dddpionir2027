@@ -8,6 +8,7 @@ import {
   History,
   Home,
   Menu,
+  Package,
   RefreshCw,
   ShieldCheck,
   Trophy,
@@ -48,6 +49,7 @@ export function App() {
   const hasNavigated = useRef(false);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [leaderboardOpen, setLeaderboardOpen] = useState(false);
+  const [cameraRequest, setCameraRequest] = useState(0);
   const [mobileLayout, setMobileLayout] = useState(() => window.matchMedia('(max-width: 1023px)').matches);
   const mobileNavTrigger = useRef<HTMLButtonElement>(null);
   const navigation = useRef<HTMLElement>(null);
@@ -56,29 +58,71 @@ export function App() {
   const [activeMarker, setActiveMarker] = useState<{ top: number; height: number; width: number } | null>(null);
   const currentRoute = routeStack[routeStack.length - 1];
 
-  const pushRoute = (next: RouteView) => {
+  const routeStackRef = useRef(routeStack);
+  routeStackRef.current = routeStack;
+
+  const commitStack = (nextStack: RouteView[], direction: 'forward' | 'back', historyMode: 'push' | 'replace' = 'push') => {
     hasNavigated.current = true;
     setMobileNavOpen(false);
-    setNavDir('forward');
-    setRouteStack((prev) => [...prev, next]);
+    setNavDir(direction);
+    setRouteStack(nextStack);
+    routeStackRef.current = nextStack;
+    if (historyMode === 'push') {
+      window.history.pushState({ dddRoute: true, stack: nextStack }, '');
+    } else {
+      window.history.replaceState({ dddRoute: true, stack: nextStack }, '');
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const pushRoute = (next: RouteView) => {
+    const current = routeStackRef.current;
+    const last = current[current.length - 1];
+    if (JSON.stringify(last) === JSON.stringify(next)) {
+      setMobileNavOpen(false);
+      return;
+    }
+    commitStack([...current, next], 'forward', 'push');
   };
 
   const navigate = (next: RouteView) => {
-    hasNavigated.current = true;
-    setMobileNavOpen(false);
-    setNavDir('forward');
-    setRouteStack(next.page === 'HOME' ? [{ page: 'HOME' }] : [{ page: 'HOME' }, next]);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const nextStack: RouteView[] = next.page === 'HOME' ? [{ page: 'HOME' }] : [{ page: 'HOME' }, next];
+    const current = routeStackRef.current;
+    const last = current[current.length - 1];
+    if (JSON.stringify(last) === JSON.stringify(next)) {
+      setMobileNavOpen(false);
+      return;
+    }
+    commitStack(nextStack, next.page === 'HOME' ? 'back' : 'forward', next.page === 'HOME' ? 'replace' : 'push');
   };
 
   const goHome = () => {
-    hasNavigated.current = true;
-    setMobileNavOpen(false);
-    setNavDir('back');
-    setRouteStack([{ page: 'HOME' }]);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    const current = routeStackRef.current;
+    if (current.length === 1 && current[0].page === 'HOME') {
+      setMobileNavOpen(false);
+      return;
+    }
+    commitStack([{ page: 'HOME' }], 'back', 'replace');
   };
+
+  useEffect(() => {
+    if (!window.history.state?.dddRoute) {
+      window.history.replaceState({ dddRoute: true, stack: [{ page: 'HOME' }] }, '');
+    }
+    const handlePopState = (event: PopStateEvent) => {
+      setMobileNavOpen(false);
+      const stateStack = event.state?.dddRoute && Array.isArray(event.state.stack) && event.state.stack.length > 0
+        ? (event.state.stack as RouteView[])
+        : [{ page: 'HOME' } as RouteView];
+      hasNavigated.current = true;
+      setNavDir('back');
+      setRouteStack(stateStack);
+      routeStackRef.current = stateStack;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const visibleSubdivisions = account.profile?.isOrganizer ? SUBDIVISIONS : account.profile ? [account.profile.subdivision] : [];
   const openAccount = () => { setMobileNavOpen(false); account.setShowAccount(true); };
@@ -372,7 +416,11 @@ export function App() {
 
                 </div>
                 {store.syncError && <div className="alert-banner" data-tone="crit">{store.syncError}</div>}
-                <CommunityDashboard onSeeAllPhotos={() => pushRoute({ page: 'FACE_GALLERY' })} />
+                <CommunityDashboard
+                  onSeeAllPhotos={() => pushRoute({ page: 'FACE_GALLERY' })}
+                  cameraRequest={cameraRequest}
+                  onCameraHandled={() => setCameraRequest(0)}
+                />
                 <section className="hub-shortcuts" aria-labelledby="shortcut-title">
                   <div className="shortcut-heading"><h2 id="shortcut-title">Keperluan DDD</h2></div>
                   <div className="shortcut-grid">
@@ -452,6 +500,45 @@ export function App() {
           </div>
         </main>
       </div>
+
+      {!mobileNavOpen && (
+        <nav className="mobile-bottom-nav" aria-label="Menu cepat mobile">
+          <button
+            type="button"
+            className="mobile-bottom-btn"
+            data-active={activeKey === 'UMUM' || undefined}
+            aria-label="Info & Agenda Umum"
+            onClick={() => handleOpenSection('UMUM')}
+          >
+            <FolderKanban size={21} />
+          </button>
+          <button
+            type="button"
+            className="mobile-bottom-btn mobile-bottom-camera"
+            aria-label="Ambil foto streak"
+            onClick={() => {
+              if (currentRoute.page !== 'HOME') navigate({ page: 'HOME' });
+              setCameraRequest((n) => n + 1);
+            }}
+          >
+            <Camera size={23} />
+          </button>
+          <button
+            type="button"
+            className="mobile-bottom-btn"
+            data-active={
+              activeKey === 'EQUIPMENT_LIST' ||
+              activeKey === 'EQUIPMENT_BOOKING' ||
+              activeKey === 'LOAN_HISTORY' ||
+              undefined
+            }
+            aria-label="List Alat"
+            onClick={() => navigate({ page: 'EQUIPMENT_LIST' })}
+          >
+            <Package size={21} />
+          </button>
+        </nav>
+      )}
 
       <AccountModal />
       <StreakLeaderboardModal open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} />

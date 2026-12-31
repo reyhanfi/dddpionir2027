@@ -14,9 +14,11 @@ import { dayKey, streakStats, dailyPhotoCount, MAX_DAILY_PHOTOS } from '../utils
 
 interface CommunityDashboardProps {
   onSeeAllPhotos?: () => void;
+  cameraRequest?: number;
+  onCameraHandled?: () => void;
 }
 
-export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps = {}) {
+export function CommunityDashboard({ onSeeAllPhotos, cameraRequest = 0, onCameraHandled }: CommunityDashboardProps = {}) {
   const daily = useDailyStore();
   const account = useAccount();
   const [today, setToday] = useState(dayKey);
@@ -49,39 +51,54 @@ export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps =
     setPlaying(true);
   };
 
+  useEffect(() => {
+    if (!cameraRequest || daily.loading || account.loading) return;
+    onCameraHandled?.();
+    if (isSupabaseConfigured && !account.profile) { account.setShowAccount(true); return; }
+    if (done) { setLimitOpen(true); return; }
+    if (!daily.error) openCamera();
+  }, [cameraRequest, daily.loading, account.loading, account.profile, done, daily.error, onCameraHandled]);
+
   return <div className="community-dashboard">
     <section className="hero-streak-layout" aria-label="Momen DDD dan streak harian">
       <section className="ddd-memories" aria-label="Galeri kenangan DDD">
         <HeroCarousel />
         <div className="memories-copy"><h2>DDD PIONIR Gadjah Mada 2027</h2></div>
       </section>
-      <div className="streak-panel">
+      <div className="streak-panel" data-active={streakActive || undefined}>
         {daily.loading || (account.loading && !account.profile) ? <StreakSkeleton /> : <>
-          <div className="streak-heading"><Flame size={20} fill={streakActive ? 'currentColor' : '#fff'} /><span>Streak kamu</span></div>
           <div className="streak-row">
-          <div className="streak-number">{stats.current}<span>hari</span></div>
-          <button
-            className="daily-play"
-            data-done={done || undefined}
-            disabled={daily.loading || account.loading || daily.saving || Boolean(daily.error)}
-            onClick={() => {
-              if (isSupabaseConfigured && !account.profile) { account.setShowAccount(true); return; }
-              if (done) { setLimitOpen(true); return; }
-              openCamera();
-            }}
-          >
-            {done ? <Check size={17} /> : <Camera size={18} />}
-            {daily.loading || account.loading
-              ? 'Memuat…'
-              : isSupabaseConfigured && !account.user
-                ? 'Masuk untuk absen'
-                : done
-                  ? 'Limit tercapai'
-                  : streakActive
-                    ? 'Ambil foto'
-                    : 'Nyalakan streak'}
-            {!done && <ArrowRight size={16} />}
-          </button>
+            <div className="streak-meta">
+              <span className="streak-badge" aria-hidden="true">
+                <Flame size={20} fill={streakActive ? 'currentColor' : 'none'} />
+              </span>
+              <span className="streak-heading">Streak kamu</span>
+            </div>
+            <div className="streak-right">
+              <div className="streak-number">{stats.current}<span>hari</span></div>
+              <button
+                className="daily-play"
+                data-done={done || undefined}
+                disabled={daily.loading || account.loading || daily.saving || Boolean(daily.error)}
+                onClick={() => {
+                  if (isSupabaseConfigured && !account.profile) { account.setShowAccount(true); return; }
+                  if (done) { setLimitOpen(true); return; }
+                  openCamera();
+                }}
+              >
+                {done ? <Check size={17} /> : <Camera size={18} />}
+                {daily.loading || account.loading
+                  ? 'Memuat…'
+                  : isSupabaseConfigured && !account.user
+                    ? 'Masuk untuk absen'
+                    : done
+                      ? 'Limit tercapai'
+                      : streakActive
+                        ? 'Tambah streak'
+                        : 'Nyalakan streak'}
+                {!done && <ArrowRight size={16} />}
+              </button>
+            </div>
           </div>
         </>}
       </div>

@@ -1,11 +1,13 @@
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { ArrowLeft, Camera, ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useDailyStore } from '../store/useDailyStore';
 import { ProtectedPhoto } from './ProtectedPhoto';
 import { useModalMotion } from './useModalMotion';
 import { CatalogSkeleton } from './Skeleton';
-import { SUBDIVISION_META } from '../utils/labels';
+import { SUBDIVISIONS, SUBDIVISION_META } from '../utils/labels';
 import { DailyCompletion } from '../utils/daily';
+import { prefetchPrivatePhoto } from '../lib/privatePhotos';
+import { Subdivision } from '../types';
 
 const dayLabel = (day: string) =>
   new Intl.DateTimeFormat('id-ID', {
@@ -22,13 +24,16 @@ interface FaceGalleryPageProps {
 
 export function FaceGalleryPage({ onBack }: FaceGalleryPageProps) {
   const daily = useDailyStore();
+  const [filter, setFilter] = useState<'ALL' | Subdivision>('ALL');
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [failedPhotos, setFailedPhotos] = useState<Set<string>>(() => new Set());
   const opener = useRef<HTMLElement | null>(null);
 
   const photos = useMemo(
-    () => [...daily.completions].sort((a, b) => b.day.localeCompare(a.day) || a.name.localeCompare(b.name, 'id')),
-    [daily.completions],
+    () => daily.completions
+      .filter(entry => filter === 'ALL' || entry.subdivision === filter)
+      .sort((a, b) => b.day.localeCompare(a.day) || a.name.localeCompare(b.name, 'id')),
+    [daily.completions, filter],
   );
 
   const groups = useMemo(() => {
@@ -43,6 +48,14 @@ export function FaceGalleryPage({ onBack }: FaceGalleryPageProps) {
 
   const indexOf = (entry: DailyCompletion) => photos.indexOf(entry);
   const selected = selectedIndex !== null && photos[selectedIndex] ? photos[selectedIndex] : null;
+
+  useEffect(() => {
+    if (selectedIndex === null || photos.length <= 1) return;
+    for (const step of [-1, 1]) {
+      const next = photos[(selectedIndex + step + photos.length) % photos.length];
+      if (next) prefetchPrivatePhoto(next.photoUrl);
+    }
+  }, [selectedIndex, photos]);
 
   const markUnavailable = (url: string) => setFailedPhotos(previous => new Set(previous).add(url));
 
@@ -85,6 +98,24 @@ export function FaceGalleryPage({ onBack }: FaceGalleryPageProps) {
         </h2>
       </div>
 
+      <div className="face-gallery-filters" role="tablist" aria-label="Filter subdivisi">
+        {(['ALL', ...SUBDIVISIONS] as const).map(value => (
+          <button
+            key={value}
+            type="button"
+            role="tab"
+            aria-selected={filter === value}
+            className={`face-gallery-chip${filter === value ? ' is-active' : ''}`}
+            onClick={() => {
+              setFilter(value);
+              setSelectedIndex(null);
+            }}
+          >
+            {value === 'ALL' ? 'All' : SUBDIVISION_META[value].label}
+          </button>
+        ))}
+      </div>
+
       {daily.loading ? (
         <CatalogSkeleton />
       ) : daily.error ? (
@@ -92,7 +123,7 @@ export function FaceGalleryPage({ onBack }: FaceGalleryPageProps) {
       ) : photos.length === 0 ? (
         <div className="locket-empty">
           <Camera size={24} />
-          <strong>Belum ada foto</strong>
+          <strong>Belum ada foto{filter === 'ALL' ? '' : ` ${SUBDIVISION_META[filter].label}`}</strong>
         </div>
       ) : (
         groups.map(([day, entries]) => (

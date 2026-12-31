@@ -585,6 +585,10 @@ html { scrollbar-gutter: stable; }
 .face-gallery-page { display: flex; flex-direction: column; gap: 18px; }
 .face-gallery-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .face-gallery-count { font-size: 12px; font-weight: 700; color: var(--ink-3); }
+.face-gallery-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.face-gallery-chip { padding: 7px 15px; border-radius: 999px; border: 1px solid var(--line); background: #fff; color: var(--ink-2); font-size: 12px; font-weight: 700; cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
+.face-gallery-chip:hover { border-color: var(--accent); color: var(--accent); }
+.face-gallery-chip.is-active { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
 .face-gallery-group { display: flex; flex-direction: column; gap: 10px; }
 .face-gallery-date { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: 14px; font-weight: 700; color: var(--ink-2); }
 .face-gallery-date small { font-size: 11px; font-weight: 600; color: var(--ink-3); }

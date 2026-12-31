@@ -22,6 +22,7 @@ const EquipmentDetailPage = lazy(() => import('./components/EquipmentDetailPage'
 const EquipmentListPage = lazy(() => import('./components/EquipmentListPage').then(module => ({ default: module.EquipmentListPage })));
 const LoanHistoryPage = lazy(() => import('./components/LoanHistoryPage').then(module => ({ default: module.LoanHistoryPage })));
 const SubdivisionLinksPage = lazy(() => import('./components/SubdivisionLinksPage').then(module => ({ default: module.SubdivisionLinksPage })));
+const FaceGalleryPage = lazy(() => import('./components/FaceGalleryPage').then(module => ({ default: module.FaceGalleryPage })));
 import { useAppStore } from './store/useAppStore';
 import { LinkSection, RouteView, Subdivision } from './types';
 import { SUBDIVISIONS, SUBDIVISION_META } from './utils/labels';
@@ -160,7 +161,9 @@ export function App() {
             ? 'Detail Alat'
             : currentRoute.page === 'EQUIPMENT_BOOKING'
               ? 'Booking Alat'
-              : 'Riwayat Peminjaman';
+              : currentRoute.page === 'FACE_GALLERY'
+                ? 'Face of DDD'
+                : 'Riwayat Peminjaman';
 
   const pageSub = account.profile
     ? (account.profile.isOrganizer ? 'Admin' : SUBDIVISION_META[account.profile.subdivision].label)
@@ -357,7 +360,7 @@ export function App() {
 
                 </div>
                 {store.syncError && <div className="alert-banner" data-tone="crit">{store.syncError}</div>}
-                <CommunityDashboard />
+                <CommunityDashboard onSeeAllPhotos={() => pushRoute({ page: 'FACE_GALLERY' })} />
                 <section className="hub-shortcuts" aria-labelledby="shortcut-title">
                   <div className="shortcut-heading"><h2 id="shortcut-title">Keperluan DDD</h2></div>
                   <div className="shortcut-grid">
@@ -384,6 +387,9 @@ export function App() {
                   onBack={goHome}
                 />
               )}
+
+            {/* FACE OF DDD GALLERY */}
+            {currentRoute.page === 'FACE_GALLERY' && <FaceGalleryPage onBack={goHome} />}
 
             {/* EQUIPMENT LIST */}
             {currentRoute.page === 'EQUIPMENT_LIST' && (

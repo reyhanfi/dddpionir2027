@@ -64,4 +64,5 @@ export type RouteView =
   | { page: 'EQUIPMENT_LIST' }
   | { page: 'EQUIPMENT_DETAIL'; equipmentId: string }
   | { page: 'EQUIPMENT_BOOKING'; preselectEquipmentId?: string }
-  | { page: 'LOAN_HISTORY'; filterEquipmentId?: string };
+  | { page: 'LOAN_HISTORY'; filterEquipmentId?: string }
+  | { page: 'FACE_GALLERY' };

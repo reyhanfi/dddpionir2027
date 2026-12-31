@@ -1,6 +1,6 @@
 import { useModalMotion } from './useModalMotion';
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Flame, Camera, Trophy, X } from 'lucide-react';
+import { ArrowRight, Check, Flame, Camera, Images, Trophy, X } from 'lucide-react';
 import { useDailyStore } from '../store/useDailyStore';
 import { useAccount } from '../store/AccountContext';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -12,7 +12,11 @@ import { SUBDIVISIONS, SUBDIVISION_META } from '../utils/labels';
 import { Subdivision } from '../types';
 import { dayKey, streakRanking, streakStats, weekStart } from '../utils/daily';
 
-export function CommunityDashboard() {
+interface CommunityDashboardProps {
+  onSeeAllPhotos?: () => void;
+}
+
+export function CommunityDashboard({ onSeeAllPhotos }: CommunityDashboardProps = {}) {
   const daily = useDailyStore();
   const account = useAccount();
   const [today, setToday] = useState(dayKey);
@@ -83,6 +87,14 @@ export function CommunityDashboard() {
         loading={daily.loading}
         error={daily.error}
       />
+      {!daily.loading && !daily.error && daily.completions.length > 0 && onSeeAllPhotos && (
+        <div className="see-all-wrap">
+          <button type="button" className="see-all-photos" onClick={onSeeAllPhotos}>
+            <Images size={16} />
+            See all photo
+          </button>
+        </div>
+      )}
     </section>
 
     <section className="weekly-section" aria-labelledby="streak-board-title">

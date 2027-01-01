@@ -10,7 +10,7 @@ import { AttendanceCatalog } from './AttendanceCatalog';
 import { StreakSkeleton } from './Skeleton';
 import { SUBDIVISIONS, SUBDIVISION_META } from '../utils/labels';
 import { Subdivision } from '../types';
-import { dayKey, streakStats, dailyPhotoCount, MAX_DAILY_PHOTOS } from '../utils/daily';
+import { dayKey, shiftDay, streakStats, dailyPhotoCount, MAX_DAILY_PHOTOS, weekStart } from '../utils/daily';
 
 interface CommunityDashboardProps {
   onSeeAllPhotos?: () => void;
@@ -36,6 +36,9 @@ export function CommunityDashboard({ onSeeAllPhotos, cameraRequest = 0, onCamera
   const todayPhotos = dailyPhotoCount(daily.completions, daily.player.id, today);
   const done = todayPhotos >= MAX_DAILY_PHOTOS;
   const streakActive = todayPhotos > 0;
+  const weekDays = Array.from({ length: 7 }, (_, index) => shiftDay(weekStart(today), index));
+  const weekDone = new Set(myDays);
+  const dayLabels = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
   useEffect(() => {
     const timer = window.setInterval(() => setToday(dayKey()), 15000);
@@ -99,6 +102,14 @@ export function CommunityDashboard({ onSeeAllPhotos, cameraRequest = 0, onCamera
                 {!done && <ArrowRight size={16} />}
               </button>
             </div>
+          </div>
+          <div className="week-track streak-week" aria-label="Absen minggu ini">
+            {weekDays.map((day, index) => (
+              <div className="week-day" key={day} data-done={weekDone.has(day) || undefined} data-today={day === today || undefined}>
+                <span>{dayLabels[index]}</span>
+                <span className="week-dot">{weekDone.has(day) && <Check size={14} />}</span>
+              </div>
+            ))}
           </div>
         </>}
       </div>

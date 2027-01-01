@@ -1,12 +1,8 @@
-import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import ts from 'typescript';
+import { loadTs } from './load-ts.mjs';
 
-const { outputText } = ts.transpileModule(readFileSync(new URL('../src/utils/daily.ts', import.meta.url), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },
-});
-const { dayKey, shiftDay, weekStart, streakStats, validateAttendance, validateDailyPhotoLimit, dailyPhotoCount, streakRanking, ownerRanking, resolveAttendanceNames, MAX_DAILY_PHOTOS } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { dayKey, shiftDay, weekStart, streakStats, validateAttendance, validateDailyPhotoLimit, dailyPhotoCount, streakRanking, ownerRanking, resolveAttendanceNames, MAX_DAILY_PHOTOS } = await loadTs(new URL('../src/utils/daily.ts', import.meta.url));
 
 test('nama katalog mengikuti UID profil tanpa mencampur akun bernama sama', () => {
   const players = [{ id: 'a', name: 'Nama Baru' }, { id: 'b', name: 'Nama Lama' }];

@@ -1,11 +1,7 @@
-import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import ts from 'typescript';
-async function load(file) {
-  const { outputText } = ts.transpileModule(readFileSync(new URL(file, import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } });
-  return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
-}
+import { loadTs } from './load-ts.mjs';
+function load(file) { return loadTs(new URL(file, import.meta.url)); }
 const { canManageRecord, myEquipmentActivity, timeRangeError } = await load('../src/utils/bookingFlow.ts');
 const { authFeedback } = await load('../src/utils/authFeedback.ts');
 test('identitas berbasis UID; baris lama tanpa UID hanya dikelola admin', () => {

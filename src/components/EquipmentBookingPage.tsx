@@ -1,3 +1,4 @@
+import { parseDateTime } from '../utils/dateTime';
 import { PageSkeleton } from './Skeleton';
 import { BorrowFormModal } from './EquipmentDetailPage';
 import { canManageRecord, isReserved, timeRangeError } from '../utils/bookingFlow';
@@ -54,7 +55,7 @@ function dateKey(date: Date): string {
 }
 
 function parseDateSafe(str: string): Date {
-  return new Date(str.includes('T') ? str : `${str}T00:00:00`);
+  return parseDateTime(str);
 }
 
 function toDateTimeLocal(date: Date, hours: number, minutes = 0): string {
@@ -197,7 +198,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
       });
     }
     for (const ln of store.loans) {
-      if (ln.status !== 'BORROWED' || !visibleEquipmentIds.has(ln.equipmentId) || !Number.isFinite(new Date(ln.dueReturnAt).getTime()) || (onlyMine && ln.borrowerId !== store.currentMemberId)) continue;
+      if (ln.status !== 'BORROWED' || !visibleEquipmentIds.has(ln.equipmentId) || !Number.isFinite(parseDateTime(ln.dueReturnAt).getTime()) || (onlyMine && ln.borrowerId !== store.currentMemberId)) continue;
       list.push({
         id: `ln-${ln.id}`,
         type: 'LOAN',
@@ -205,9 +206,9 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
         title: 'Sedang dipinjam',
         person: ln.borrowerName,
         startAt: ln.pickedUpAt,
-        endAt: new Date(Math.max(new Date(ln.dueReturnAt).getTime(), Date.now() + 1)).toISOString(),
+        endAt: new Date(Math.max(parseDateTime(ln.dueReturnAt).getTime(), Date.now() + 1)).toISOString(),
         dueAt: ln.dueReturnAt,
-        overdue: new Date(ln.dueReturnAt).getTime() < Date.now(),
+        overdue: parseDateTime(ln.dueReturnAt).getTime() < Date.now(),
       });
     }
     list.sort((a, b) => a.startAt.localeCompare(b.startAt) || b.endAt.localeCompare(a.endAt));
@@ -574,7 +575,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
           booking={selectedBooking}
           equipment={equipmentById.get(selectedBooking.equipmentId)}
           canManage={canManageRecord(selectedBooking.bookerId, store.currentMemberId, store.isOrganizer)}
-          canPickup={isReserved(selectedBooking) && new Date(selectedBooking.endAt).getTime() > Date.now() && !store.getEquipmentActiveLoan(selectedBooking.equipmentId)}
+          canPickup={isReserved(selectedBooking) && parseDateTime(selectedBooking.endAt).getTime() > Date.now() && !store.getEquipmentActiveLoan(selectedBooking.equipmentId)}
           onPickup={() => setPickup(selectedBooking)}
           onDelete={async () => {
             await store.deleteBooking(selectedBooking.id);
@@ -816,13 +817,13 @@ const BookingDetailModal: React.FC<{
             <div className="info-box">
               <p className="info-label">Mulai</p>
               <p className="font-semibold text-[var(--ink)] mt-0.5">
-                {new Date(booking.startAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                {parseDateTime(booking.startAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
               </p>
             </div>
             <div className="info-box">
               <p className="info-label">Selesai</p>
               <p className="font-semibold text-[var(--ink)] mt-0.5">
-                {new Date(booking.endAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                {parseDateTime(booking.endAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
               </p>
             </div>
           </div>

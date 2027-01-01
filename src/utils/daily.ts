@@ -1,3 +1,4 @@
+import { parseDateTime } from './dateTime';
 import { Equipment, EquipmentLoan, Subdivision } from '../types';
 
 export interface DailyPlayer { id: string; name: string }
@@ -72,7 +73,7 @@ export function ownerRanking(equipment: Equipment[], loans: EquipmentLoan[], sta
   const byId = new Map(equipment.map(eq => [eq.id, eq]));
   const seen = new Set<string>();
   for (const loan of loans) {
-    const pickedUp = new Date(loan.pickedUpAt);
+    const pickedUp = parseDateTime(loan.pickedUpAt);
     if (Number.isNaN(pickedUp.getTime()) || seen.has(loan.id)) continue;
     seen.add(loan.id);
     const day = dayKey(pickedUp);

@@ -1,3 +1,4 @@
+import { parseDateTime } from '../utils/dateTime';
 import { useState } from 'react';
 import { CalendarRange, Clock, PackageCheck, ArrowRight, AlertTriangle } from 'lucide-react';
 import type { AppStore } from '../store/useAppStore';
@@ -9,7 +10,7 @@ import { ConfirmDialog } from './ConfirmDialog';
 export function MyActivity({ store, compact = false, onNavigate }: { store: AppStore; compact?: boolean; onNavigate: (route: RouteView) => void }) {
   const [cancel, setCancel] = useState<string | null>(null);
   const activity = myEquipmentActivity(store.bookings, store.loans, store.currentMemberId ?? '');
-  const overdue = activity.loans.filter(l => new Date(l.dueReturnAt).getTime() < Date.now()).length;
+  const overdue = activity.loans.filter(l => parseDateTime(l.dueReturnAt).getTime() < Date.now()).length;
   const name = (id: string) => store.equipment.find(eq => eq.id === id)?.name ?? 'Alat';
   const visibleLoans = compact ? activity.loans.slice(0, 2) : activity.loans;
   const visibleBookings = compact ? activity.bookings.slice(0, 2) : activity.bookings;
@@ -22,8 +23,8 @@ export function MyActivity({ store, compact = false, onNavigate }: { store: AppS
         <div data-overdue={overdue > 0 || undefined}><AlertTriangle size={18} /><strong>{overdue}</strong><span>Lewat rencana kembali</span></div>
       </div>
       {activity.loans.length + activity.bookings.length === 0 ? <div className="activity-empty"><p>Belum ada aktivitas.</p><button type="button" className="btn btn-secondary" onClick={() => onNavigate({ page: 'EQUIPMENT_LIST' })}>Cari alat</button></div> : <div className="activity-items">
-        {visibleLoans.map(loan => <article key={loan.id} className="activity-item" data-overdue={new Date(loan.dueReturnAt).getTime() < Date.now() || undefined}>
-          <div className="activity-item-head"><h3>{name(loan.equipmentId)}</h3><span className="tag" data-tone={new Date(loan.dueReturnAt).getTime() < Date.now() ? 'crit' : 'warn'}>{new Date(loan.dueReturnAt).getTime() < Date.now() ? 'Terlambat' : 'Dipinjam'}</span></div>
+        {visibleLoans.map(loan => <article key={loan.id} className="activity-item" data-overdue={parseDateTime(loan.dueReturnAt).getTime() < Date.now() || undefined}>
+          <div className="activity-item-head"><h3>{name(loan.equipmentId)}</h3><span className="tag" data-tone={parseDateTime(loan.dueReturnAt).getTime() < Date.now() ? 'crit' : 'warn'}>{parseDateTime(loan.dueReturnAt).getTime() < Date.now() ? 'Terlambat' : 'Dipinjam'}</span></div>
           <p><Clock size={15} />{formatBookingRange(loan.pickedUpAt, loan.dueReturnAt)}</p>
           <button type="button" className="btn btn-primary" onClick={() => onNavigate({ page: 'EQUIPMENT_DETAIL', equipmentId: loan.equipmentId, returnLoanId: loan.id })}>Kembalikan barang</button>
         </article>)}

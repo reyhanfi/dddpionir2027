@@ -1,11 +1,7 @@
-import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import ts from 'typescript';
-const { outputText } = ts.transpileModule(readFileSync(new URL('../src/utils/bookingCalendar.ts', import.meta.url), 'utf8'), {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },
-});
-const { layoutBookingWeek, overlapsCalendarDay, formatBookingRange } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+import { loadTs } from './load-ts.mjs';
+const { layoutBookingWeek, overlapsCalendarDay, formatBookingRange } = await loadTs(new URL('../src/utils/bookingCalendar.ts', import.meta.url));
 const day = value => new Date(`${value}T00:00:00`);
 const week = [null, null, null, null, day('2027-01-01'), day('2027-01-02'), day('2027-01-03')];
 const event = (id, startAt = '2027-01-01T09:00', endAt = '2027-01-02T10:00') => ({ id, startAt, endAt });

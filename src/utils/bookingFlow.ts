@@ -1,3 +1,4 @@
+import { parseDateTime } from './dateTime';
 import type { EquipmentBooking, EquipmentLoan } from '../types';
 
 export const isReserved = (booking: EquipmentBooking) => !booking.status || booking.status === 'RESERVED';
@@ -5,7 +6,7 @@ export function canManageRecord(ownerId: string | undefined, userId: string | un
   return Boolean(userId && (admin || ownerId === userId));
 }
 export function timeRangeError(start: string, end: string, pickup = false, now = Date.now()) {
-  const a = new Date(start).getTime(), b = new Date(end).getTime();
+  const a = parseDateTime(start).getTime(), b = parseDateTime(end).getTime();
   if (!Number.isFinite(a) || !Number.isFinite(b)) return 'Isi tanggal dan jam mulai serta selesai.';
   if (b <= a) return 'Waktu kembali harus setelah waktu mulai.';
   if (pickup && a > now + 60000) return 'Konfirmasi pengambilan saat barang benar-benar diambil. Untuk jadwal mendatang, gunakan booking.';
@@ -14,10 +15,10 @@ export function timeRangeError(start: string, end: string, pickup = false, now =
 }
 export function myEquipmentActivity(bookings: EquipmentBooking[], loans: EquipmentLoan[], userId: string, now = Date.now()) {
   return {
-    bookings: bookings.filter(b => b.bookerId === userId && isReserved(b) && new Date(b.endAt).getTime() > now)
-      .sort((a,b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime()),
+    bookings: bookings.filter(b => b.bookerId === userId && isReserved(b) && parseDateTime(b.endAt).getTime() > now)
+      .sort((a,b) => parseDateTime(a.startAt).getTime() - parseDateTime(b.startAt).getTime()),
     loans: loans.filter(l => l.borrowerId === userId && l.status === 'BORROWED')
-      .sort((a,b) => new Date(a.dueReturnAt).getTime() - new Date(b.dueReturnAt).getTime()),
+      .sort((a,b) => parseDateTime(a.dueReturnAt).getTime() - parseDateTime(b.dueReturnAt).getTime()),
     history: loans.filter(l => l.borrowerId === userId && l.status !== 'BORROWED'),
   };
 }

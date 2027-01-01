@@ -1,3 +1,5 @@
+import { parseDateTime as parse } from './dateTime';
+
 export interface CalendarRangeEvent { id: string; startAt: string; endAt: string }
 export interface CalendarSegment<T> {
   event: T;
@@ -6,10 +8,6 @@ export interface CalendarSegment<T> {
   lane: number;
   startsHere: boolean;
   endsHere: boolean;
-}
-
-function parse(value: string): Date {
-  return new Date(value.includes('T') ? value : `${value}T00:00:00`);
 }
 
 export function overlapsCalendarDay(startAt: string, endAt: string, day: Date): boolean {

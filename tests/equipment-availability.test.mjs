@@ -1,9 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import ts from 'typescript';
-const { outputText } = ts.transpileModule(readFileSync(new URL('../src/utils/equipmentAvailability.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 } });
-const { equipmentAvailability, conflictingBooking } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+import { loadTs } from './load-ts.mjs';
+const { equipmentAvailability, conflictingBooking } = await loadTs(new URL('../src/utils/equipmentAvailability.ts', import.meta.url));
 const booking = { id: 'booking', equipmentId: 'camera', bookerName: 'Ayu', startAt: '2027-01-01T08:00:00', endAt: '2027-01-01T17:00:00' };
 const at = value => new Date(`2027-01-01T${value}:00`).getTime();
 

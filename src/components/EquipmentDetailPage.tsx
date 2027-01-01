@@ -1,3 +1,4 @@
+import { parseDateTime } from '../utils/dateTime';
 import { PageSkeleton } from './Skeleton';
 import { DateTimePicker } from './DateTimePicker';
 import { ConfirmDialog } from './ConfirmDialog';
@@ -232,7 +233,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
       {!activeLoan ? (
         <button
           onClick={() => {
-            const mine = store.bookings.find(b => b.equipmentId === equipment.id && isReserved(b) && b.bookerId === store.currentMemberId && new Date(b.endAt).getTime() > Date.now());
+            const mine = store.bookings.find(b => b.equipmentId === equipment.id && isReserved(b) && b.bookerId === store.currentMemberId && parseDateTime(b.endAt).getTime() > Date.now());
             setPickupBooking(mine); setShowBorrowModal(true);
           }}
           className="btn btn-primary btn-lg btn-block"
@@ -325,7 +326,7 @@ export const BorrowFormModal: React.FC<{
   const [pickedUpAt, setPickedUpAt] = useState(() => getDateTimeLocalOffset(0));
   const [dueReturnAt, setDueReturnAt] = useState(() => {
     if (!booking) return getDateTimeLocalOffset(1);
-    const end = new Date(booking.endAt);
+    const end = parseDateTime(booking.endAt);
     const local = new Date(end.getTime() - end.getTimezoneOffset() * 60000);
     return local.toISOString().slice(0, 16);
   });

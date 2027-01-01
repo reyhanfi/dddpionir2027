@@ -1,3 +1,4 @@
+import { parseDateTime } from '../utils/dateTime';
 import { equipmentAvailability, conflictingBooking } from '../utils/equipmentAvailability';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSupabaseConfigured, supabase, uploadEquipmentPhoto } from '../lib/supabase';
@@ -313,8 +314,8 @@ export function useAppStore() {
     const photo = await uploadEquipmentPhoto(input.pickupPhotoUrl, 'pickup');
     try {
       await operation({ p_action: 'borrow', p_id: makeId('ln'), p_equipment_id: input.equipmentId,
-        p_booking_id: input.bookingId ?? null, p_start: new Date(input.pickedUpAt).toISOString(),
-        p_end: new Date(input.dueReturnAt).toISOString(), p_photo: photo, p_note: input.pickupConditionNote ?? null });
+        p_booking_id: input.bookingId ?? null, p_start: parseDateTime(input.pickedUpAt).toISOString(),
+        p_end: parseDateTime(input.dueReturnAt).toISOString(), p_photo: photo, p_note: input.pickupConditionNote ?? null });
     } catch (error) { await discardUpload(photo); throw error; }
     announce('Pengambilan tercatat. Barang sekarang berstatus Dipinjam.');
     await fetchFromSupabase();
@@ -335,7 +336,7 @@ export function useAppStore() {
     const rangeError = timeRangeError(input.startAt, input.endAt);
     if (rangeError) throw new Error(rangeError);
     await operation({ p_action: 'book', p_id: makeId('bk'), p_equipment_id: input.equipmentId,
-      p_start: new Date(input.startAt).toISOString(), p_end: new Date(input.endAt).toISOString(), p_purpose: input.purpose.trim() });
+      p_start: parseDateTime(input.startAt).toISOString(), p_end: parseDateTime(input.endAt).toISOString(), p_purpose: input.purpose.trim() });
     announce('Booking tersimpan. Konfirmasikan pengambilan saat barang diambil.');
     await fetchFromSupabase();
   };

@@ -1,3 +1,4 @@
+import { hasDateTime, parseDateTime } from './dateTime';
 import {
   EquipmentCategory,
   EquipmentStatus,
@@ -92,9 +93,9 @@ export function detectLinkKind(url: string): LinkKind {
 
 export function formatDateTimeId(isoStr?: string): string {
   if (!isoStr) return '-';
-  const d = new Date(isoStr.includes('T') ? isoStr : `${isoStr}T00:00:00`);
+  const d = parseDateTime(isoStr);
   if (Number.isNaN(d.getTime())) return isoStr;
-  const hasTime = isoStr.includes('T');
+  const hasTime = hasDateTime(isoStr);
   return hasTime
     ? d.toLocaleString('id-ID', {
         day: 'numeric',
@@ -107,7 +108,7 @@ export function formatDateTimeId(isoStr?: string): string {
 
 export function isOverdueDate(dateStr: string): boolean {
   const now = new Date();
-  const target = new Date(dateStr.includes('T') ? dateStr : `${dateStr}T23:59:59`);
+  const target = parseDateTime(hasDateTime(dateStr) ? dateStr : `${dateStr}T23:59:59`);
   return target < now;
 }
 

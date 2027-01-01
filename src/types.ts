@@ -38,6 +38,8 @@ export interface EquipmentLoan {
   id: string;
   equipmentId: string;
   borrowerName: string;
+  borrowerId?: string;
+  bookingId?: string;
   status: LoanStatus;
   pickedUpAt: string;
   dueReturnAt: string;
@@ -52,6 +54,8 @@ export interface EquipmentBooking {
   id: string;
   equipmentId: string;
   bookerName: string;
+  bookerId?: string;
+  status?: 'RESERVED' | 'COLLECTED' | 'CANCELLED';
   purpose: string;
   startAt: string; // YYYY-MM-DDTHH:mm
   endAt: string;   // YYYY-MM-DDTHH:mm
@@ -62,7 +66,8 @@ export type RouteView =
   | { page: 'HOME' }
   | { page: 'LINKS'; section: LinkSection }
   | { page: 'EQUIPMENT_LIST' }
-  | { page: 'EQUIPMENT_DETAIL'; equipmentId: string }
+  | { page: 'EQUIPMENT_DETAIL'; equipmentId: string; pickupBookingId?: string; returnLoanId?: string }
   | { page: 'EQUIPMENT_BOOKING'; preselectEquipmentId?: string }
   | { page: 'LOAN_HISTORY'; filterEquipmentId?: string }
+  | { page: 'MY_ACTIVITY' }
   | { page: 'FACE_GALLERY' };

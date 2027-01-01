@@ -1,3 +1,4 @@
+import { MobileNavigation } from './components/MobileNavigation';
 import React, { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react';
 import {
   Archive,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { SubdivisionIcon } from './components/DomainIcons';
 const dddLogo = '/media/ddd-logo.webp';
+import { MyActivity } from './components/MyActivity';
 import { CommunityDashboard } from './components/CommunityDashboard';
 import { AccountModal } from './components/AccountModal';
 import { StreakLeaderboardModal } from './components/StreakLeaderboardModal';
@@ -208,6 +210,7 @@ export function App() {
             ? 'Detail Alat'
             : currentRoute.page === 'EQUIPMENT_BOOKING'
               ? 'Booking Alat'
+              : currentRoute.page === 'MY_ACTIVITY' ? 'Aktivitas saya'
               : currentRoute.page === 'FACE_GALLERY'
                 ? 'Face of DDD'
                 : 'Riwayat Peminjaman';
@@ -324,6 +327,7 @@ export function App() {
             })}
 
             <span className="side-sec">Peralatan</span>
+            <button type="button" className="side-a" data-active={activeKey === 'MY_ACTIVITY' || undefined} onClick={() => pushRoute({ page: 'MY_ACTIVITY' })}><Package className="w-4 h-4" />Aktivitas saya</button>
             <button
               type="button"
               onClick={() => pushRoute({ page: 'EQUIPMENT_LIST' })}
@@ -408,15 +412,18 @@ export function App() {
             key={routeKey}
             className={`sheet-body ${hasNavigated.current ? 'page-enter' : ''} ${currentRoute.page !== 'HOME' ? 'sheet-body-inner' : ''} ${navDir === 'back' ? 'page-enter-back' : ''}`}
           >
+            {store.syncError && <div className="alert-banner app-sync-error" data-tone="crit" role="alert"><span>{store.syncError}</span><button type="button" className="btn btn-secondary" disabled={store.loading} onClick={() => void store.refreshData()}>Coba lagi</button></div>}
             <Suspense fallback={<PageSkeleton />}>
+            {currentRoute.page === 'MY_ACTIVITY' && <><button className="btn btn-secondary" onClick={goHome}><ChevronRight className="rotate-180" size={16} />Beranda</button><MyActivity store={store} onNavigate={pushRoute} /></>}
             {currentRoute.page === 'HOME' && (
               <div className="home-dashboard">
                 <div className="dashboard-intro">
                   <div><h1>{accountPending ? <span className="skeleton greeting-skeleton" aria-label="Memuat nama akun" /> : <>{getGreeting(new Date())}, {account.profile?.name || 'Nama Kamu'}.</>}</h1></div>
 
                 </div>
-                {store.syncError && <div className="alert-banner" data-tone="crit">{store.syncError}</div>}
+
                 <CommunityDashboard
+                  afterHero={<MyActivity store={store} compact onNavigate={pushRoute} />}
                   onSeeAllPhotos={() => pushRoute({ page: 'FACE_GALLERY' })}
                   cameraRequest={cameraRequest}
                   onCameraHandled={() => setCameraRequest(0)}
@@ -469,6 +476,8 @@ export function App() {
               <EquipmentDetailPage
                 store={store}
                 equipmentId={currentRoute.equipmentId}
+                pickupBookingId={currentRoute.pickupBookingId}
+                returnLoanId={currentRoute.returnLoanId}
                 onBack={() => navigate({ page: 'EQUIPMENT_LIST' })}
                 onOpenBooking={(preselectEquipmentId) =>
                   pushRoute({ page: 'EQUIPMENT_BOOKING', preselectEquipmentId })
@@ -502,44 +511,13 @@ export function App() {
       </div>
 
       {!mobileNavOpen && (
-        <nav className="mobile-bottom-nav" aria-label="Menu cepat mobile">
-          <button
-            type="button"
-            className="mobile-bottom-btn"
-            data-active={activeKey === 'UMUM' || undefined}
-            aria-label="Info & Agenda Umum"
-            onClick={() => handleOpenSection('UMUM')}
-          >
-            <FolderKanban size={21} />
-          </button>
-          <button
-            type="button"
-            className="mobile-bottom-btn mobile-bottom-camera"
-            aria-label="Ambil foto streak"
-            onClick={() => {
-              if (currentRoute.page !== 'HOME') navigate({ page: 'HOME' });
-              setCameraRequest((n) => n + 1);
-            }}
-          >
-            <Camera size={23} />
-          </button>
-          <button
-            type="button"
-            className="mobile-bottom-btn"
-            data-active={
-              activeKey === 'EQUIPMENT_LIST' ||
-              activeKey === 'EQUIPMENT_BOOKING' ||
-              activeKey === 'LOAN_HISTORY' ||
-              undefined
-            }
-            aria-label="List Alat"
-            onClick={() => navigate({ page: 'EQUIPMENT_LIST' })}
-          >
-            <Package size={21} />
-          </button>
-        </nav>
+        <MobileNavigation activeKey={activeKey} onHome={goHome}
+          onEquipment={() => navigate({ page: 'EQUIPMENT_LIST' })}
+          onAttendance={() => { if (currentRoute.page !== 'HOME') navigate({ page: 'HOME' }); setCameraRequest(n => n + 1); }}
+          onActivity={() => navigate({ page: 'MY_ACTIVITY' })} onMenu={() => setMobileNavOpen(true)} />
       )}
 
+      {store.notice && <div className="app-toast" role="status"><span>{store.notice}</span><button type="button" aria-label="Tutup pemberitahuan" onClick={store.dismissNotice}><X size={18} /></button></div>}
       <AccountModal />
       <StreakLeaderboardModal open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} />
 

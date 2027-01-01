@@ -1,3 +1,4 @@
+import { PageSkeleton } from './Skeleton';
 import { ProtectedPhoto } from './ProtectedPhoto';
 import { useModalMotion } from './useModalMotion';
 import React, { useState } from 'react';
@@ -13,6 +14,7 @@ import { AppStore } from '../store/useAppStore';
 import { Equipment, EquipmentLoan } from '../types';
 import { formatDateTimeId, LOAN_STATUS_META } from '../utils/labels';
 import { EquipmentCategoryIcon } from './DomainIcons';
+import { formatBookingRange } from '../utils/bookingCalendar';
 import { Select } from './Select';
 
 interface LoanHistoryPageProps {
@@ -26,7 +28,7 @@ export const LoanHistoryPage: React.FC<LoanHistoryPageProps> = ({
   filterEquipmentId,
   onBack,
 }) => {
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'BORROWED' | 'DONE'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'BORROWED' | 'DONE' | 'ISSUE_REPORTED'>('ALL');
   const [selectedLoan, setSelectedLoan] = useState<EquipmentLoan | null>(null);
 
   const filteredEquipment = filterEquipmentId
@@ -36,9 +38,12 @@ export const LoanHistoryPage: React.FC<LoanHistoryPageProps> = ({
   const loans = store.loans.filter((l) => {
     if (filterEquipmentId && l.equipmentId !== filterEquipmentId) return false;
     if (statusFilter === 'BORROWED') return l.status === 'BORROWED';
+    if (statusFilter === 'ISSUE_REPORTED') return l.status === 'ISSUE_REPORTED';
     if (statusFilter === 'DONE') return l.status !== 'BORROWED';
     return true;
   });
+
+  if (store.loading && !store.equipment.length) return <PageSkeleton />;
 
   return (
     <div key="loan-history" className="space-y-4">
@@ -65,13 +70,14 @@ export const LoanHistoryPage: React.FC<LoanHistoryPageProps> = ({
 
         <Select
           value={statusFilter}
-          onChange={(v) => setStatusFilter(v as 'ALL' | 'BORROWED' | 'DONE')}
+          onChange={(v) => setStatusFilter(v as 'ALL' | 'BORROWED' | 'DONE' | 'ISSUE_REPORTED')}
           ariaLabel="Filter riwayat"
           className="w-[124px] shrink-0"
           options={[
             { value: 'ALL', label: 'Semua' },
             { value: 'BORROWED', label: 'Dipinjam' },
             { value: 'DONE', label: 'Selesai' },
+            { value: 'ISSUE_REPORTED', label: 'Bermasalah' },
           ]}
         />
       </div>
@@ -113,7 +119,7 @@ export const LoanHistoryPage: React.FC<LoanHistoryPageProps> = ({
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Calendar className="w-3 h-3" />
-                        {formatDateTimeId(loan.pickedUpAt)}
+                        {formatBookingRange(loan.pickedUpAt, loan.dueReturnAt)}
                       </span>
                     </div>
                   </div>
@@ -177,7 +183,7 @@ const LoanDetailPhotosModal: React.FC<{
                 Diambil
               </span>
               <span className="text-[11px] text-[var(--ink-3)]">
-                {formatDateTimeId(loan.pickedUpAt)}
+                {formatBookingRange(loan.pickedUpAt, loan.dueReturnAt)}
               </span>
             </div>
             <ProtectedPhoto

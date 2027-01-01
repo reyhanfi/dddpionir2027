@@ -12,6 +12,7 @@ import {
   LinkSection,
   Subdivision,
 } from '../types';
+import { canManageRecord, isReserved, timeRangeError } from '../utils/bookingFlow';
 import { detectLinkKind } from '../utils/labels';
 import { useAccount } from './AccountContext';
 import { canAccessLinkSection, hasSignedInProfile, requireSignedInProfile } from '../utils/access';
@@ -57,6 +58,10 @@ export function useAppStore() {
   }, [authorized]);
   const [loading, setLoading] = useState<boolean>(isSupabaseConfigured);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
+  useEffect(() => { if (!notice) return; const timer = window.setTimeout(() => setNotice(''), 6000); return () => window.clearTimeout(timer); }, [notice]);
+  const announce = (message: string) => setNotice(message);
+
 
   const fetchFromSupabase = useCallback(async () => {
     const revision = ++fetchRevision.current;
@@ -100,6 +105,8 @@ export function useAppStore() {
         id: row.id,
         equipmentId: row.equipment_id,
         borrowerName: row.borrower_name,
+        borrowerId: row.borrower_id ?? undefined,
+        bookingId: row.booking_id ?? undefined,
         status: row.status,
         pickedUpAt: row.picked_up_at,
         dueReturnAt: row.due_return_at,
@@ -114,6 +121,8 @@ export function useAppStore() {
         id: row.id,
         equipmentId: row.equipment_id,
         bookerName: row.booker_name,
+        bookerId: row.booker_id ?? undefined,
+        status: row.status ?? 'RESERVED',
         purpose: row.purpose,
         startAt: row.start_at,
         endAt: row.end_at,
@@ -178,6 +187,7 @@ export function useAppStore() {
   }) => {
     requireAccount();
     const normalizedUrl = /^https?:\/\//i.test(input.url) ? input.url : `https://${input.url}`;
+    try { const target = new URL(normalizedUrl); if (!['https:', 'http:'].includes(target.protocol)) throw new Error(); } catch { throw new Error('Isi alamat tautan yang valid, misalnya https://docs.google.com/...'); }
     const newLink: HubLink = {
       id: makeId('lnk'),
       section: input.section,
@@ -186,8 +196,6 @@ export function useAppStore() {
       kind: input.kind ?? detectLinkKind(normalizedUrl),
       createdAt: new Date().toISOString(),
     };
-
-    setState((prev) => ({ ...prev, links: [newLink, ...prev.links] }));
 
     if (supabase) {
       const { error } = await supabase.from('hub_links').insert({
@@ -199,26 +207,22 @@ export function useAppStore() {
         created_at: newLink.createdAt,
       });
       if (error) {
-        setSyncError(`Gagal simpan link: ${error.message}`);
-        fetchFromSupabase();
+        throw new Error('Tautan belum tersimpan. Periksa aksesmu dan coba lagi.');
       }
     }
+    requireAccount();
+    setState(prev => ({ ...prev, links: [newLink, ...prev.links] }));
+    announce('Tautan berhasil ditambahkan.');
   };
 
   const deleteLink = async (linkId: string) => {
     requireAccount();
-    setState((prev) => ({
-      ...prev,
-      links: prev.links.filter((l) => l.id !== linkId),
-    }));
-
-    if (supabase) {
-      const { error } = await supabase.from('hub_links').delete().eq('id', linkId);
-      if (error) {
-        setSyncError(`Gagal hapus link: ${error.message}`);
-        fetchFromSupabase();
-      }
-    }
+    if (!isOrganizer || !supabase) throw new Error('Hanya admin yang dapat menghapus tautan.');
+    const { error } = await supabase.from('hub_links').delete().eq('id', linkId);
+    if (error) throw new Error('Tautan belum dihapus. Coba lagi.');
+    requireAccount();
+    setState(prev => ({ ...prev, links: prev.links.filter(l => l.id !== linkId) }));
+    announce('Tautan dihapus.');
   };
 
   // --- EQUIPMENT ---
@@ -246,8 +250,6 @@ export function useAppStore() {
       createdAt: new Date().toISOString(),
     };
 
-    setState((prev) => ({ ...prev, equipment: [newEq, ...prev.equipment] }));
-
     if (supabase) {
       const { error } = await supabase.from('equipment').insert({
         id: newEq.id,
@@ -259,15 +261,18 @@ export function useAppStore() {
         created_at: newEq.createdAt,
       });
       if (error) {
-        setSyncError(`Gagal tambah alat: ${error.message}`);
-        fetchFromSupabase();
+        throw new Error('Barang belum tersimpan. Periksa koneksi dan coba lagi.');
       }
     }
+    requireAccount();
+    setState(prev => ({ ...prev, equipment: [newEq, ...prev.equipment] }));
+    announce('Barang berhasil ditambahkan.');
     return newEq;
   };
 
   const deleteEquipment = async (equipmentId: string) => {
     requireAccount();
+    if (!isOrganizer) throw new Error('Hanya admin yang dapat menghapus barang.');
     if (!supabase) throw new Error('Layanan akun belum tersedia.');
     const { error } = await supabase.from('equipment').delete().eq('id', equipmentId);
     if (error) throw new Error('Gagal menghapus alat. Coba lagi.');
@@ -275,136 +280,71 @@ export function useAppStore() {
     setState(prev => ({ ...prev, equipment: prev.equipment.filter(item => item.id !== equipmentId), loans: prev.loans.filter(item => item.equipmentId !== equipmentId), bookings: prev.bookings.filter(item => item.equipmentId !== equipmentId) }));
   };
 
-  const borrowEquipment = async (input: {
-    equipmentId: string;
-    borrowerName: string;
-    pickedUpAt: string;
-    dueReturnAt: string;
-    pickupConditionNote?: string;
-    pickupPhotoUrl: string;
-  }) => {
-    requireAccount();
-    const conflict = conflictingBooking(state.bookings, input.equipmentId, input.pickedUpAt, input.dueReturnAt, input.borrowerName);
-    if (conflict) throw new Error(`Jadwal bertabrakan dengan booking ${conflict.bookerName}. Pilih waktu lain.`);
-    if (getEquipmentActiveLoan(input.equipmentId)) throw new Error('Alat masih dipinjam.');
-    const publicPhotoUrl = await uploadEquipmentPhoto(input.pickupPhotoUrl, 'pickup');
-    requireAccount();
-    const newLoan: EquipmentLoan = {
-      id: makeId('ln'),
-      equipmentId: input.equipmentId,
-      borrowerName: input.borrowerName,
-      status: 'BORROWED',
-      pickedUpAt: input.pickedUpAt,
-      dueReturnAt: input.dueReturnAt,
-      pickupConditionNote: input.pickupConditionNote || undefined,
-      pickupPhotoUrl: publicPhotoUrl,
-    };
-
-    if (supabase) {
-      const { error } = await supabase.from('equipment_loans').insert({
-        id: newLoan.id,
-        equipment_id: newLoan.equipmentId,
-        borrower_name: newLoan.borrowerName,
-        status: newLoan.status,
-        picked_up_at: newLoan.pickedUpAt,
-        due_return_at: newLoan.dueReturnAt,
-        pickup_condition_note: newLoan.pickupConditionNote ?? null,
-        pickup_photo_url: newLoan.pickupPhotoUrl,
-      });
-      if (error) {
-        throw new Error(`Gagal simpan peminjaman: ${error.message}`);
-      }
-    }
-
-    setState((prev) => ({ ...prev, loans: [newLoan, ...prev.loans] }));
-  };
-
-  const returnEquipment = async (input: {
-    loanId: string;
-    hasIssue: boolean;
-    returnConditionNote?: string;
-    returnPhotoUrl: string;
-  }) => {
-    requireAccount();
-    const publicPhotoUrl = await uploadEquipmentPhoto(input.returnPhotoUrl, 'return');
-    requireAccount();
-    const returnedAt = new Date().toISOString();
-    const nextStatus = input.hasIssue ? 'ISSUE_REPORTED' : 'RETURNED';
-
-    if (supabase) {
-      const { error } = await supabase
-        .from('equipment_loans')
-        .update({
-          status: nextStatus,
-          returned_at: returnedAt,
-          return_condition_note: input.returnConditionNote ?? null,
-          return_photo_url: publicPhotoUrl,
-        })
-        .eq('id', input.loanId);
-      if (error) {
-        throw new Error(`Gagal simpan pengembalian: ${error.message}`);
-      }
-    }
-
-    setState((prev) => ({
-      ...prev,
-      loans: prev.loans.map((l) =>
-        l.id === input.loanId
-          ? {
-              ...l,
-              status: nextStatus,
-              returnedAt,
-              returnConditionNote: input.returnConditionNote || undefined,
-              returnPhotoUrl: publicPhotoUrl,
-            }
-          : l
-      ),
-    }));
-  };
-
-  // --- BOOKINGS ---
-  const addBooking = async (input: {
-    equipmentId: string;
-    bookerName: string;
-    purpose: string;
-    startAt: string;
-    endAt: string;
-  }) => {
-    requireAccount();
-    const newBooking: EquipmentBooking = {
-      id: makeId('bk'),
-      ...input,
-      createdAt: new Date().toISOString(),
-    };
-
-    if (supabase) {
-      const { error } = await supabase.from('equipment_bookings').insert({
-        id: newBooking.id,
-        equipment_id: newBooking.equipmentId,
-        booker_name: newBooking.bookerName,
-        purpose: newBooking.purpose,
-        start_at: newBooking.startAt,
-        end_at: newBooking.endAt,
-        created_at: newBooking.createdAt,
-      });
-      if (error) {
-        throw new Error(`Gagal simpan booking: ${error.message}`);
-      }
-    }
-
-    setState((prev) => ({
-      ...prev,
-      bookings: [...prev.bookings, newBooking].sort((a, b) => a.startAt.localeCompare(b.startAt)),
-    }));
-  };
-
-  const deleteBooking = async (bookingId: string) => {
+  const operation = async (args: Record<string, unknown>) => {
     requireAccount();
     if (!supabase) throw new Error('Layanan akun belum tersedia.');
-    const { error } = await supabase.from('equipment_bookings').delete().eq('id', bookingId);
-    if (error) throw new Error('Gagal membatalkan booking. Coba lagi.');
+    const { data, error } = await supabase.rpc('ddd_equipment_action', args);
+    if (error) {
+      if (error.code === 'PGRST202' || error.code === '42883') throw new Error('Alur peminjaman belum siap. Minta admin menjalankan migrasi equipment-account-flow.sql.');
+      throw new Error(error.message || 'Permintaan belum tersimpan. Coba lagi.');
+    }
     requireAccount();
-    setState(prev => ({ ...prev, bookings: prev.bookings.filter(item => item.id !== bookingId) }));
+    return data;
+  };
+  const discardUpload = async (reference: string) => {
+    const prefix = `storage://equipment-photos/${account.user?.id}/`;
+    if (supabase && reference.startsWith(prefix)) {
+      try { await supabase.storage.from('equipment-photos').remove([reference.replace('storage://equipment-photos/', '')]); } catch { /* Only a new, unreferenced upload is eligible for cleanup. */ }
+    }
+  };
+  const borrowEquipment = async (input: {
+    equipmentId: string; bookingId?: string; borrowerName?: string;
+    pickedUpAt: string; dueReturnAt: string; pickupConditionNote?: string; pickupPhotoUrl: string;
+  }) => {
+    requireAccount();
+    const rangeError = timeRangeError(input.pickedUpAt, input.dueReturnAt, true);
+    if (rangeError) throw new Error(rangeError);
+    const reservation = input.bookingId ? state.bookings.find(b => b.id === input.bookingId) : undefined;
+    if (input.bookingId && (!reservation || !isReserved(reservation) || !canManageRecord(reservation.bookerId, account.user?.id, isOrganizer))) throw new Error('Booking tidak dapat diambil dari akun ini.');
+    const conflict = conflictingBooking(state.bookings, input.equipmentId, input.pickedUpAt, input.dueReturnAt, input.bookingId);
+    if (conflict) throw new Error(`Jadwal bertabrakan dengan booking ${conflict.bookerName}. Pilih waktu lain.`);
+    if (getEquipmentActiveLoan(input.equipmentId)) throw new Error('Alat masih dipinjam.');
+    const photo = await uploadEquipmentPhoto(input.pickupPhotoUrl, 'pickup');
+    try {
+      await operation({ p_action: 'borrow', p_id: makeId('ln'), p_equipment_id: input.equipmentId,
+        p_booking_id: input.bookingId ?? null, p_start: new Date(input.pickedUpAt).toISOString(),
+        p_end: new Date(input.dueReturnAt).toISOString(), p_photo: photo, p_note: input.pickupConditionNote ?? null });
+    } catch (error) { await discardUpload(photo); throw error; }
+    announce('Pengambilan tercatat. Barang sekarang berstatus Dipinjam.');
+    await fetchFromSupabase();
+  };
+  const returnEquipment = async (input: { loanId: string; hasIssue: boolean; returnConditionNote?: string; returnPhotoUrl: string }) => {
+    requireAccount();
+    const loan = state.loans.find(l => l.id === input.loanId);
+    if (!loan || !canManageRecord(loan.borrowerId, account.user?.id, isOrganizer)) throw new Error('Hanya peminjam atau admin yang dapat mengembalikan barang.');
+    if (input.hasIssue && !input.returnConditionNote?.trim()) throw new Error('Jelaskan masalah barang pada catatan kondisi.');
+    const photo = await uploadEquipmentPhoto(input.returnPhotoUrl, 'return');
+    try { await operation({ p_action: 'return', p_id: input.loanId, p_photo: photo, p_note: input.returnConditionNote ?? null, p_issue: input.hasIssue }); }
+    catch (error) { await discardUpload(photo); throw error; }
+    announce(input.hasIssue ? 'Pengembalian dan laporan masalah tersimpan.' : 'Pengembalian tersimpan. Terima kasih sudah menjaga alat.');
+    await fetchFromSupabase();
+  };
+  const addBooking = async (input: { equipmentId: string; bookerName?: string; purpose: string; startAt: string; endAt: string }) => {
+    requireAccount();
+    const rangeError = timeRangeError(input.startAt, input.endAt);
+    if (rangeError) throw new Error(rangeError);
+    await operation({ p_action: 'book', p_id: makeId('bk'), p_equipment_id: input.equipmentId,
+      p_start: new Date(input.startAt).toISOString(), p_end: new Date(input.endAt).toISOString(), p_purpose: input.purpose.trim() });
+    announce('Booking tersimpan. Konfirmasikan pengambilan saat barang diambil.');
+    await fetchFromSupabase();
+  };
+  const deleteBooking = async (bookingId: string) => {
+    requireAccount();
+    const booking = state.bookings.find(b => b.id === bookingId);
+    if (!booking || !canManageRecord(booking.bookerId, account.user?.id, isOrganizer)) throw new Error('Hanya pemesan atau admin yang dapat membatalkan booking.');
+    await operation({ p_action: 'cancel', p_id: bookingId });
+    announce('Booking dibatalkan. Jadwalnya kembali tersedia.');
+    await fetchFromSupabase();
   };
 
   return {
@@ -414,6 +354,10 @@ export function useAppStore() {
     bookings: authorized ? state.bookings : [],
     loading,
     syncError,
+    notice,
+    dismissNotice: () => setNotice(''),
+    currentMemberId: account.user?.id,
+    currentMemberName: account.profile?.name ?? '',
     isCloudConnected: isSupabaseConfigured,
     refreshData: fetchFromSupabase,
     isOrganizer,

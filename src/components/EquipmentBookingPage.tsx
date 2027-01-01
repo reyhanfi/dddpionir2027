@@ -1,3 +1,6 @@
+import { PageSkeleton } from './Skeleton';
+import { BorrowFormModal } from './EquipmentDetailPage';
+import { canManageRecord, isReserved, timeRangeError } from '../utils/bookingFlow';
 import { DateTimePicker } from './DateTimePicker';
 import { ConfirmDialog } from './ConfirmDialog';
 import { useModalMotion } from './useModalMotion';
@@ -21,6 +24,7 @@ import { formatDateTimeId } from '../utils/labels';
 import { EquipmentCategoryIcon } from './DomainIcons';
 import { Select } from './Select';
 import { equipmentOwnerOptions, filterEquipment } from '../utils/equipmentSearch';
+import { formatBookingRange, layoutBookingWeek, overlapsCalendarDay } from '../utils/bookingCalendar';
 
 interface EquipmentBookingPageProps {
   store: AppStore;
@@ -74,19 +78,6 @@ function formatSelectedDateLabel(date: Date): string {
   });
 }
 
-function formatTimeOnly(str: string): string {
-  const d = parseDateSafe(str);
-  if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-}
-
-function overlapsDay(startStr: string, endStr: string, dayStartMs: number, dayEndMs: number): boolean {
-  const s = parseDateSafe(startStr).getTime();
-  const e = parseDateSafe(endStr).getTime();
-  if (Number.isNaN(s) || Number.isNaN(e)) return false;
-  return e > dayStartMs && s < dayEndMs;
-}
-
 interface DayEvent {
   id: string;
   type: 'BOOKING' | 'LOAN';
@@ -95,20 +86,8 @@ interface DayEvent {
   person: string;
   startAt: string;
   endAt: string;
-  booking?: EquipmentBooking;
-}
-
-interface WeekSpan {
-  id: string;
-  type: 'BOOKING' | 'LOAN';
-  equipmentId: string;
-  label: string;
-  toneIndex: number;
-  startCol: number; // 0..6
-  endCol: number;   // 0..6 inclusive
-  lane: number;
-  startsHere: boolean;
-  endsHere: boolean;
+  dueAt?: string;
+  overdue?: boolean;
   booking?: EquipmentBooking;
 }
 
@@ -127,6 +106,9 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
   const [selectedDate, setSelectedDate] = useState<Date>(today);
   const [equipmentQuery, setEquipmentQuery] = useState('');
   const [ownerFilter, setOwnerFilter] = useState('ALL');
+  const [calendarView, setCalendarView] = useState<'calendar' | 'agenda'>(() => window.matchMedia('(max-width: 639px)').matches ? 'agenda' : 'calendar');
+  const [onlyMine, setOnlyMine] = useState(false);
+  const [pickup, setPickup] = useState<EquipmentBooking | null>(null);
 
   const appliedPreselection = useRef<string | null>(null);
   useEffect(() => {
@@ -143,6 +125,11 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
     date?: Date;
   } | null>(null);
   const [selectedBooking, setSelectedBooking] = useState<EquipmentBooking | null>(null);
+  const scheduleRef = useRef<HTMLElement>(null);
+  const showDaySchedule = (day: Date) => {
+    setSelectedDate(day);
+    scheduleRef.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
+  };
 
   const ownerOptions = useMemo(() => equipmentOwnerOptions(store.equipment), [store.equipment]);
   const visibleEquipment = useMemo(
@@ -197,7 +184,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
   const allFilteredEvents = useMemo<DayEvent[]>(() => {
     const list: DayEvent[] = [];
     for (const bk of store.bookings) {
-      if (!visibleEquipmentIds.has(bk.equipmentId)) continue;
+      if (!visibleEquipmentIds.has(bk.equipmentId) || !isReserved(bk) || (onlyMine && bk.bookerId !== store.currentMemberId)) continue;
       list.push({
         id: `bk-${bk.id}`,
         type: 'BOOKING',
@@ -210,7 +197,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
       });
     }
     for (const ln of store.loans) {
-      if (ln.status !== 'BORROWED' || !visibleEquipmentIds.has(ln.equipmentId)) continue;
+      if (ln.status !== 'BORROWED' || !visibleEquipmentIds.has(ln.equipmentId) || !Number.isFinite(new Date(ln.dueReturnAt).getTime()) || (onlyMine && ln.borrowerId !== store.currentMemberId)) continue;
       list.push({
         id: `ln-${ln.id}`,
         type: 'LOAN',
@@ -218,24 +205,22 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
         title: 'Sedang dipinjam',
         person: ln.borrowerName,
         startAt: ln.pickedUpAt,
-        endAt: ln.dueReturnAt,
+        endAt: new Date(Math.max(new Date(ln.dueReturnAt).getTime(), Date.now() + 1)).toISOString(),
+        dueAt: ln.dueReturnAt,
+        overdue: new Date(ln.dueReturnAt).getTime() < Date.now(),
       });
     }
     list.sort((a, b) => a.startAt.localeCompare(b.startAt) || b.endAt.localeCompare(a.endAt));
     return list;
-  }, [store.bookings, store.loans, visibleEquipmentIds]);
+  }, [store.bookings, store.loans, visibleEquipmentIds, onlyMine, store.currentMemberId]);
 
   // Map dayKey -> events overlapping that day (for selected-day list below)
   const eventsByDay = useMemo(() => {
     const map = new Map<string, DayEvent[]>();
-    const DAY_MS = 24 * 60 * 60 * 1000;
-
     for (const day of monthCells) {
       if (!day) continue;
-      const dayStartMs = day.getTime();
-      const dayEndMs = dayStartMs + DAY_MS;
       const events = allFilteredEvents.filter((ev) =>
-        overlapsDay(ev.startAt, ev.endAt, dayStartMs, dayEndMs)
+        overlapsCalendarDay(ev.startAt, ev.endAt, day)
       );
       if (events.length > 0) {
         map.set(dateKey(day), events);
@@ -244,78 +229,10 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
     return map;
   }, [monthCells, allFilteredEvents]);
 
-  // Compute connected horizontal spans per week row
-  const weekSpans = useMemo(() => {
-    const DAY_MS = 24 * 60 * 60 * 1000;
-    return monthWeeks.map((week) => {
-      const candidates: Omit<WeekSpan, 'lane'>[] = [];
-
-      for (const ev of allFilteredEvents) {
-        const sMs = parseDateSafe(ev.startAt).getTime();
-        const eMs = parseDateSafe(ev.endAt).getTime();
-        if (Number.isNaN(sMs) || Number.isNaN(eMs)) continue;
-
-        let startCol = -1;
-        let endCol = -1;
-        for (let col = 0; col < 7; col++) {
-          const day = week[col];
-          if (!day) continue;
-          const dayStartMs = day.getTime();
-          if (overlapsDay(ev.startAt, ev.endAt, dayStartMs, dayStartMs + DAY_MS)) {
-            if (startCol === -1) startCol = col;
-            endCol = col;
-          }
-        }
-        if (startCol === -1 || endCol === -1) continue;
-
-        const firstDay = week[startCol]!;
-        const lastDay = week[endCol]!;
-        const startsHere = sMs >= firstDay.getTime();
-        const endsHere = eMs <= lastDay.getTime() + DAY_MS;
-        const eq = equipmentById.get(ev.equipmentId);
-
-        candidates.push({
-          id: ev.id,
-          type: ev.type,
-          equipmentId: ev.equipmentId,
-          label: eq?.name ?? ev.person,
-          toneIndex: equipmentToneById.get(ev.equipmentId) ?? 0,
-          startCol,
-          endCol,
-          startsHere,
-          endsHere,
-          booking: ev.booking,
-        });
-      }
-
-      candidates.sort(
-        (a, b) => a.startCol - b.startCol || (b.endCol - b.startCol) - (a.endCol - a.startCol)
-      );
-
-      // Assign lanes so overlapping bars stack neatly without colliding
-      const laneEndCol: number[] = [];
-      const spans: WeekSpan[] = [];
-      let hiddenCount = 0;
-
-      for (const item of candidates) {
-        let lane = laneEndCol.findIndex((end) => end < item.startCol);
-        if (lane === -1) {
-          lane = laneEndCol.length;
-          laneEndCol.push(item.endCol);
-        } else {
-          laneEndCol[lane] = item.endCol;
-        }
-        if (lane < MAX_VISIBLE_LANES) {
-          spans.push({ ...item, lane });
-        } else {
-          hiddenCount++;
-        }
-      }
-
-      const laneCount = Math.min(laneEndCol.length, MAX_VISIBLE_LANES);
-      return { spans, laneCount, hiddenCount };
-    });
-  }, [monthWeeks, allFilteredEvents, equipmentById, equipmentToneById]);
+  // Each week uses distinct lanes; overflow remains available in the day list.
+  const weekSpans = useMemo(() => monthWeeks.map(week =>
+    layoutBookingWeek(week, allFilteredEvents, MAX_VISIBLE_LANES)
+  ), [monthWeeks, allFilteredEvents]);
 
   const selectedKey = dateKey(selectedDate);
   const selectedEvents = eventsByDay.get(selectedKey) ?? [];
@@ -347,6 +264,69 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
       date,
     });
   };
+
+  const renderEvent = (ev: DayEvent) => {
+                  const eq = equipmentById.get(ev.equipmentId);
+                  const isLoan = ev.type === 'LOAN';
+                  const content = (
+                    <>
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="tile">
+                          {eq ? (
+                            <EquipmentCategoryIcon cat={eq.category} className="w-4 h-4" />
+                          ) : (
+                            <CalendarRange className="w-4 h-4" />
+                          )}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-[14px] font-semibold text-[var(--ink)] truncate">
+                            {eq?.name ?? 'Alat'}
+                          </p>
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[var(--ink-3)] mt-0.5">
+                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink-2)]">
+                              <UserIcon className="w-3 h-3 text-[var(--ink-3)]" />
+                              {ev.person}
+                            </span>
+                            <span className="truncate">{ev.title}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="booking-event-timing">
+                        <span className="tag" data-tone={isLoan ? 'warn' : 'info'}>
+                          <Clock className="w-3 h-3" />
+                          {isLoan ? ev.overdue ? 'Dipinjam · terlambat' : 'Dipinjam' : 'Booking'}
+                        </span>
+                        <span className="booking-event-range">{formatBookingRange(ev.startAt, ev.dueAt ?? ev.endAt)}</span>
+                      </div>
+                    </>
+                  );
+
+                  if (ev.booking) {
+                    return (
+                      <button
+                        key={ev.id}
+                        type="button"
+                        onClick={() => setSelectedBooking(ev.booking!)}
+                        className="card-modern booking-event-card w-full p-3.5 text-left group tone-green"
+                      >
+                        {content}
+                      </button>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={ev.id}
+                      className="card-flat booking-event-card w-full p-3.5 text-left tone-amber"
+                    >
+                      {content}
+                    </div>
+                  );
+
+  };
+
+  if (store.loading && !store.equipment.length) return <PageSkeleton />;
 
   return (
     <div key="equipment-booking" className="space-y-4">
@@ -417,6 +397,13 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
         </div>
       ) : (
         <>
+          <div className="booking-view-tools">
+            <div className="segmented-control" role="group" aria-label="Tampilan jadwal">
+              <button type="button" aria-pressed={calendarView === 'calendar'} onClick={() => setCalendarView('calendar')}>Kalender</button>
+              <button type="button" aria-pressed={calendarView === 'agenda'} onClick={() => setCalendarView('agenda')}>Agenda</button>
+            </div>
+            <label className="checkbox-control"><input type="checkbox" checked={onlyMine} onChange={e => setOnlyMine(e.target.checked)} />Jadwal saya</label>
+          </div>
           {/* FULL MONTH CALENDAR */}
           <section className="month-cal-card" aria-label="Kalender booking bulanan">
             <div className="month-cal-head">
@@ -448,21 +435,22 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
               </button>
             </div>
 
+            <div className="month-cal-legend"><span><i className="is-booking" />Booking</span><span><i className="is-loan" />Dipinjam</span><span className="month-cal-hint">{calendarView === 'calendar' ? 'Pilih tanggal untuk semua jadwal' : 'Ketuk jadwal untuk melihat detail'}</span></div>
+            {calendarView === 'calendar' && <>
             <div className="month-cal-weekdays" aria-hidden="true">
               {WEEKDAYS.map((wd) => (
                 <span key={wd}>{wd}</span>
               ))}
             </div>
 
-            <div className="month-cal-weeks" role="grid" aria-label={formatMonthLabel(viewMonth)}>
+            <div className="month-cal-weeks" role="group" aria-label={formatMonthLabel(viewMonth)}>
               {monthWeeks.map((week, weekIdx) => {
-                const { spans, laneCount } = weekSpans[weekIdx];
+                const { spans, laneCount, hiddenByDay } = weekSpans[weekIdx];
                 return (
                   <div
                     key={`week-${weekIdx}`}
                     className="month-cal-week"
-                    style={{ '--cal-lanes': Math.max(laneCount, 1) } as React.CSSProperties}
-                    role="row"
+                    style={{ '--cal-lanes': Math.max(laneCount, 1), '--cal-more': hiddenByDay.some(Boolean) ? 30 : 0 } as React.CSSProperties}
                   >
                     <div className="month-cal-week-cells">
                       {week.map((day, colIdx) => {
@@ -500,32 +488,49 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
                     </div>
 
                     {spans.length > 0 && (
-                      <div className="month-cal-bars" aria-hidden="true">
-                        {spans.map((span) => (
-                          <div
-                            key={`${weekIdx}-${span.id}`}
-                            className={`month-cal-bar${span.type === 'LOAN' ? ' is-loan' : ` ${BAR_TONES[span.toneIndex]}`}${span.startsHere ? ' is-start' : ''}${span.endsHere ? ' is-end' : ''}`}
-                            style={{
-                              gridColumn: `${span.startCol + 1} / ${span.endCol + 2}`,
-                              gridRow: span.lane + 1,
-                            }}
+                      <div className="month-cal-bars">
+                        {spans.map(span => {
+                          const ev = span.event;
+                          const label = equipmentById.get(ev.equipmentId)?.name ?? 'Alat';
+                          const range = formatBookingRange(ev.startAt, ev.dueAt ?? ev.endAt);
+                          return <button
+                            key={`${weekIdx}-${ev.id}`}
+                            type="button"
+                            className={`month-cal-bar${ev.type === 'LOAN' ? ' is-loan' : ` ${BAR_TONES[equipmentToneById.get(ev.equipmentId) ?? 0]}`}${span.startsHere ? ' is-start' : ' is-continued'}${span.endsHere ? ' is-end' : ' is-continuing'}`}
+                            style={{ gridColumn: `${span.startCol + 1} / ${span.endCol + 2}`, gridRow: span.lane + 1 }}
+                            title={`${label} · ${ev.person} · ${range}`}
+                            aria-label={`${ev.type === 'LOAN' ? 'Dipinjam' : 'Booking'} ${label}, ${ev.person}, ${range}`}
+                            onClick={() => { if (ev.booking) setSelectedBooking(ev.booking); else showDaySchedule(week[span.startCol]!); }}
                           >
-                            <span>{span.label}</span>
-                          </div>
-                        ))}
+                            {!span.startsHere && <span className="month-cal-continuation" aria-hidden="true">‹</span>}
+                            <span className="month-cal-bar-label">{label}<span className="month-cal-bar-person"> · {ev.person}</span></span>
+                            {!span.endsHere && <span className="month-cal-continuation" aria-hidden="true">›</span>}
+                          </button>;
+                        })}
                       </div>
                     )}
+                    {hiddenByDay.some(Boolean) && <div className="month-cal-overflow">
+                      {hiddenByDay.map((count, col) => count > 0 && week[col] && <button
+                        key={col} type="button" style={{ gridColumn: col + 1 }}
+                        aria-label={`${count} jadwal lainnya pada ${formatSelectedDateLabel(week[col]!)}`}
+                        onClick={() => showDaySchedule(week[col]!)}
+                      >+{count}<span> lagi</span></button>)}
+                    </div>}
                   </div>
                 );
               })}
             </div>
+            </>}
+            {calendarView === 'agenda' && <div className="booking-agenda">
+              {eventsByDay.size === 0 ? <div className="empty-state"><CalendarRange size={26} /><h3>Tidak ada jadwal bulan ini</h3><p>Ganti bulan atau buat booking untuk menjadwalkan peminjaman.</p><button type="button" className="btn btn-secondary" onClick={() => openBookingForDate(selectedDate)}>Buat booking</button></div> : Array.from(eventsByDay.entries()).map(([day, events]) => <section key={day} aria-label={`Agenda ${day}`} className="agenda-day"><h3>{formatSelectedDateLabel(new Date(`${day}T00:00:00`))}<span>{events.length} jadwal</span></h3><div className="grid gap-2 lg:grid-cols-2">{events.map(renderEvent)}</div></section>)}
+            </div>}
           </section>
 
           {/* SELECTED DAY SCHEDULE */}
-          <section className="space-y-2.5" aria-label="Jadwal tanggal terpilih">
+          {calendarView === 'calendar' && <section ref={scheduleRef} className="booking-day-schedule space-y-2.5" aria-label="Jadwal tanggal terpilih">
             <div className="flex items-center justify-between gap-2 px-0.5">
               <h3 className="text-[14px] font-semibold text-[var(--ink)] capitalize">
-                {formatSelectedDateLabel(selectedDate)}
+                {formatSelectedDateLabel(selectedDate)} <span className="booking-schedule-count">{selectedEvents.length} jadwal</span>
               </h3>
               <button
                 type="button"
@@ -540,72 +545,15 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
             {selectedEvents.length === 0 ? (
               <div className="card-flat px-5 py-6 text-center">
                 <p className="text-[12px] font-semibold text-[var(--ink-3)]">
-                  Kosong
+                  Tidak ada jadwal pada tanggal ini. Pilih tanggal lain atau buat booking.
                 </p>
               </div>
             ) : (
               <div className="grid gap-2 lg:grid-cols-2">
-                {selectedEvents.map((ev) => {
-                  const eq = equipmentById.get(ev.equipmentId);
-                  const isLoan = ev.type === 'LOAN';
-                  const content = (
-                    <>
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="tile">
-                          {eq ? (
-                            <EquipmentCategoryIcon cat={eq.category} className="w-4 h-4" />
-                          ) : (
-                            <CalendarRange className="w-4 h-4" />
-                          )}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-[14px] font-semibold text-[var(--ink)] truncate">
-                            {eq?.name ?? 'Alat'}
-                          </p>
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[var(--ink-3)] mt-0.5">
-                            <span className="inline-flex items-center gap-1 font-semibold text-[var(--ink-2)]">
-                              <UserIcon className="w-3 h-3 text-[var(--ink-3)]" />
-                              {ev.person}
-                            </span>
-                            <span className="truncate">{ev.title}</span>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="text-right shrink-0">
-                        <span className="tag" data-tone={isLoan ? 'warn' : 'info'}>
-                          <Clock className="w-3 h-3" />
-                          {isLoan ? 'Dipinjam' : `${formatTimeOnly(ev.startAt)}–${formatTimeOnly(ev.endAt)}`}
-                        </span>
-                      </div>
-                    </>
-                  );
-
-                  if (ev.booking) {
-                    return (
-                      <button
-                        key={ev.id}
-                        type="button"
-                        onClick={() => setSelectedBooking(ev.booking!)}
-                        className="card-modern w-full p-3.5 flex items-center justify-between gap-3 text-left group active:scale-[0.99] tone-green"
-                      >
-                        {content}
-                      </button>
-                    );
-                  }
-
-                  return (
-                    <div
-                      key={ev.id}
-                      className="card-flat w-full p-3.5 flex items-center justify-between gap-3 text-left tone-amber"
-                    >
-                      {content}
-                    </div>
-                  );
-                })}
+                {selectedEvents.map(renderEvent)}
               </div>
             )}
-          </section>
+          </section>}
         </>
       )}
 
@@ -619,11 +567,15 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
         />
       )}
 
+      {pickup && equipmentById.get(pickup.equipmentId) && <BorrowFormModal store={store} equipment={equipmentById.get(pickup.equipmentId)!} booking={pickup} onClose={() => setPickup(null)} />}
       {/* BOOKING DETAIL MODAL */}
       {selectedBooking && (
         <BookingDetailModal
           booking={selectedBooking}
           equipment={equipmentById.get(selectedBooking.equipmentId)}
+          canManage={canManageRecord(selectedBooking.bookerId, store.currentMemberId, store.isOrganizer)}
+          canPickup={isReserved(selectedBooking) && new Date(selectedBooking.endAt).getTime() > Date.now() && !store.getEquipmentActiveLoan(selectedBooking.equipmentId)}
+          onPickup={() => setPickup(selectedBooking)}
           onDelete={async () => {
             await store.deleteBooking(selectedBooking.id);
           }}
@@ -645,16 +597,20 @@ const CreateBookingModal: React.FC<{
   const [equipmentId, setEquipmentId] = useState(
     initialEquipmentId || store.equipment[0]?.id || ''
   );
-  const [bookerName, setBookerName] = useState('');
+  const bookerName = store.currentMemberName;
   const [purpose, setPurpose] = useState('');
-  const [startAt, setStartAt] = useState(() => toDateTimeLocal(baseDate, 8, 0));
-  const [endAt, setEndAt] = useState(() => toDateTimeLocal(baseDate, 17, 0));
+  const [startAt, setStartAt] = useState(() => {
+    const target = dateKey(baseDate) === dateKey(new Date()) ? new Date(Math.ceil((Date.now() + 15 * 60000) / (15 * 60000)) * 15 * 60000) : new Date(baseDate);
+    return toDateTimeLocal(target, dateKey(baseDate) === dateKey(new Date()) ? target.getHours() : 8, dateKey(baseDate) === dateKey(new Date()) ? target.getMinutes() : 0);
+  });
+  const [endAt, setEndAt] = useState(() => { const target = parseDateSafe(startAt); target.setHours(target.getHours() + 1); return toDateTimeLocal(target, target.getHours(), target.getMinutes()); });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const startMs = parseDateSafe(startAt).getTime();
   const endMs = parseDateSafe(endAt).getTime();
-  const invalidRange = !Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs <= startMs;
+  const rangeError = timeRangeError(startAt, endAt);
+  const invalidRange = Boolean(rangeError);
 
   const conflictInfo = useMemo(() => {
     if (!equipmentId || Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) {
@@ -662,13 +618,11 @@ const CreateBookingModal: React.FC<{
     }
 
     for (const bk of store.bookings) {
-      if (bk.equipmentId !== equipmentId) continue;
+      if (bk.equipmentId !== equipmentId || !isReserved(bk)) continue;
       const bStart = parseDateSafe(bk.startAt).getTime();
       const bEnd = parseDateSafe(bk.endAt).getTime();
       if (startMs < bEnd && endMs > bStart) {
-        return `Bentrok dengan booking ${bk.bookerName} (${formatDateTimeId(
-          bk.startAt
-        )} – ${formatTimeOnly(bk.endAt)})`;
+        return `Bentrok dengan booking ${bk.bookerName} (${formatBookingRange(bk.startAt, bk.endAt)})`;
       }
     }
 
@@ -753,7 +707,8 @@ const CreateBookingModal: React.FC<{
                 autoFocus
                 placeholder="Nama / PIC"
                 value={bookerName}
-                onChange={(e) => setBookerName(e.target.value)}
+                readOnly
+              aria-describedby="booking-identity-hint"
                 className="input"
               />
             </div>
@@ -762,6 +717,7 @@ const CreateBookingModal: React.FC<{
               <input
                 type="text"
                 required
+                maxLength={300}
                 placeholder="Liputan TM / Foto"
                 value={purpose}
                 onChange={(e) => setPurpose(e.target.value)}
@@ -770,6 +726,7 @@ const CreateBookingModal: React.FC<{
             </div>
           </div>
 
+          <p className="field-hint" id="booking-identity-hint">Pemesan mengikuti akunmu. Barang belum dianggap diambil sampai pengambilan dikonfirmasi.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="field-label">Mulai *</label>
@@ -784,7 +741,7 @@ const CreateBookingModal: React.FC<{
           {invalidRange && (
             <div className="alert-banner flex items-center gap-2" data-tone="crit">
               <AlertTriangle className="w-4 h-4 shrink-0" />
-              Waktu selesai harus lebih akhir dari waktu mulai.
+              {rangeError}
             </div>
           )}
 
@@ -825,10 +782,14 @@ const BookingDetailModal: React.FC<{
   booking: EquipmentBooking;
   equipment?: Equipment;
   onDelete: () => void | Promise<void>;
+  canManage: boolean;
+  canPickup: boolean;
+  onPickup: () => void;
   onClose: () => void;
-}> = ({ booking, equipment, onDelete, onClose: onDismiss }) => {
+}> = ({ booking, equipment, onDelete, canManage, canPickup, onPickup, onClose: onDismiss }) => {
   const [confirmCancellation, setConfirmCancellation] = useState(false);
-  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss);
+  const pickupAfterClose = useRef(false);
+  const { close: onClose, complete, dialogProps } = useModalMotion(() => { onDismiss(); if (pickupAfterClose.current) onPickup(); });
   return (
     <dialog {...dialogProps} className="animated-modal modal-shell modal-shell-narrow" aria-label="Detail booking">
       <div className="modal-sheet narrow">
@@ -857,26 +818,28 @@ const BookingDetailModal: React.FC<{
             <div className="info-box">
               <p className="info-label">Mulai</p>
               <p className="font-semibold text-[var(--ink)] mt-0.5">
-                {formatDateTimeId(booking.startAt)}
+                {new Date(booking.startAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
               </p>
             </div>
             <div className="info-box">
               <p className="info-label">Selesai</p>
               <p className="font-semibold text-[var(--ink)] mt-0.5">
-                {formatDateTimeId(booking.endAt)}
+                {new Date(booking.endAt).toLocaleString('id-ID', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 pt-1">
-            <button
+          <div className="flow-summary"><strong>Booking belum berarti dipinjam</strong><span>{canManage ? 'Konfirmasikan pengambilan saat barang benar-benar diambil.' : 'Hanya pemesan atau admin yang bisa mengubah booking ini.'}</span></div>
+          {canManage && canPickup && <button type="button" className="btn btn-primary btn-block" onClick={() => { pickupAfterClose.current = true; complete(); }}>Konfirmasi pengambilan</button>}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            {canManage && isReserved(booking) && <button
               type="button"
               onClick={() => setConfirmCancellation(true)}
               className="btn btn-danger-soft"
             >
               <Trash2 className="w-3.5 h-3.5" />
-              Batalkan
-            </button>
+              Batalkan booking
+            </button>}
 
             <button type="button" onClick={onClose} className="btn btn-primary">
               Tutup

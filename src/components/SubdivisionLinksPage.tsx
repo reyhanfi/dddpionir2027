@@ -1,3 +1,4 @@
+import { ConfirmDialog } from './ConfirmDialog';
 import React, { useState } from 'react';
 import {
   Archive,
@@ -34,6 +35,7 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
   const account = useAccount();
   const canAdd = Boolean(account.profile);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [deletingLink, setDeletingLink] = useState<HubLink | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [kindFilter, setKindFilter] = useState<'ALL' | LinkKind>('ALL');
 
@@ -165,12 +167,13 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
               key={item.id}
               item={item}
               canDelete={store.isOrganizer}
-              onDelete={() => store.deleteLink(item.id)}
+              onDelete={() => setDeletingLink(item)}
             />
           ))
         )}
       </div>
 
+      {deletingLink && <ConfirmDialog title="Hapus tautan?" message={`Tautan ${deletingLink.title} akan dihapus dari bagian ini.`} confirmLabel="Ya, hapus tautan" onConfirm={() => store.deleteLink(deletingLink.id)} onClose={() => setDeletingLink(null)} />}
       {showAddModal && (
         <AddLinkModal
           store={store}

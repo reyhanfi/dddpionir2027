@@ -45,7 +45,7 @@ export async function uploadEquipmentPhoto(
 
   const blob = dataUrlToBlob(dataUrl);
   const ext = blob.type.includes('png') ? 'png' : 'jpg';
-  const filePath = `${prefix}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const filePath = `${session.session.user.id}/${prefix}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
   const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(filePath, blob, {
     contentType: blob.type,

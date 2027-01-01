@@ -24,5 +24,13 @@ test('peminjaman aktif diprioritaskan dan booking alat lain tidak memengaruhi st
 test('rentang pinjam yang menabrak booking orang lain ditolak, batas akhir tidak tumpang tindih', () => {
   assert.equal(conflictingBooking([booking], 'camera', '2027-01-01T09:00', '2027-01-01T10:00', 'Budi').id, booking.id);
   assert.equal(conflictingBooking([booking], 'camera', '2027-01-01T17:00', '2027-01-01T18:00', 'Budi'), undefined);
-  assert.equal(conflictingBooking([booking], 'camera', '2027-01-01T09:00', '2027-01-01T10:00', ' ayu '), undefined);
+  assert.equal(conflictingBooking([booking], 'camera', '2027-01-01T09:00', '2027-01-01T10:00', ' ayu ').id, booking.id);
+  assert.equal(conflictingBooking([booking], 'camera', '2027-01-01T09:00', '2027-01-01T10:00', booking.id), undefined);
+});
+
+test('booking yang sudah diambil atau dibatalkan tidak lagi menahan barang', () => {
+  for (const status of ['COLLECTED', 'CANCELLED']) {
+    assert.equal(equipmentAvailability('camera', [], [{ ...booking, status }], at('09:00')).status, 'DI_SEKRE');
+    assert.equal(conflictingBooking([{ ...booking, status }], 'camera', '2027-01-01T09:00', '2027-01-01T10:00'), undefined);
+  }
 });

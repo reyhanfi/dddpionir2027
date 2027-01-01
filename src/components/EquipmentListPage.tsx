@@ -1,3 +1,4 @@
+import { PageSkeleton } from './Skeleton';
 import { useModalMotion } from './useModalMotion';
 import React, { useState } from 'react';
 import {
@@ -17,6 +18,7 @@ import {
   EQUIPMENT_STATUS_META,
 } from '../utils/labels';
 import { EquipmentCategoryIcon } from './DomainIcons';
+import { formatBookingRange } from '../utils/bookingCalendar';
 import { Select } from './Select';
 
 interface EquipmentListPageProps {
@@ -59,6 +61,8 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
 
   const hasActiveFilter =
     statusFilter !== 'ALL' || categoryFilter !== 'ALL' || Boolean(searchQuery.trim());
+
+  if (store.loading && !store.equipment.length) return <PageSkeleton />;
 
   return (
     <div key="equipment-list" className="space-y-4">
@@ -202,7 +206,7 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
               <button
                 key={eq.id}
                 onClick={() => onSelectEquipment(eq.id)}
-                className={`card-modern w-full p-3.5 flex items-center justify-between gap-3 text-left group active:scale-[0.99] ${
+                className={`card-modern equipment-list-item w-full p-3.5 flex items-center justify-between gap-3 text-left group active:scale-[0.99] ${
                   status === 'DI_SEKRE' ? 'tone-green' : 'tone-amber'
                 }`}
               >
@@ -215,14 +219,14 @@ export const EquipmentListPage: React.FC<EquipmentListPageProps> = ({
                       {eq.name}
                     </p>
                     <p className="text-[12px] text-[var(--ink-3)] truncate mt-0.5">{eq.ownerName}</p>
-                    {booking && <p className="equipment-booking-note">{status === 'DIBOOKING' ? 'Dibooking' : 'Booking berikutnya'} · {formatDateTimeId(booking.startAt)}–{formatDateTimeId(booking.endAt)}</p>}
+                    {booking && <p className="equipment-booking-note">{status === 'DIBOOKING' ? 'Jadwal dipesan' : 'Booking mendatang'} · {formatBookingRange(booking.startAt, booking.endAt)}</p>}
                   </div>
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
                   <span className="tag" data-tone={statusMeta.tone}>
                     <i />
-                    {statusMeta.label}
+                    {status === 'DIBOOKING' ? 'Di Sekre · dipesan' : statusMeta.label}
                   </span>
                   <ChevronRight className="w-4 h-4 text-[var(--ink-3)] transition-transform group-hover:translate-x-0.5" />
                 </div>
@@ -249,12 +253,15 @@ const AddEquipmentModal: React.FC<{ store: AppStore; onClose: () => void }> = ({
   const [category, setCategory] = useState<EquipmentCategory>('CAMERA');
   const [accessoriesList, setAccessoriesList] = useState('');
 
-  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss, { blocked: submitting });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !ownerName.trim()) return;
-    store.addEquipment({
+    if (submitting || !name.trim() || !ownerName.trim()) return;
+    setSubmitting(true); setSubmitError('');
+    try { await store.addEquipment({
       name: name.trim(),
       ownerName: ownerName.trim(),
       ownerContact: ownerContact.trim() || undefined,
@@ -262,6 +269,8 @@ const AddEquipmentModal: React.FC<{ store: AppStore; onClose: () => void }> = ({
       accessoriesList: accessoriesList.trim() || undefined,
     });
     complete();
+    } catch (error) { setSubmitError(error instanceof Error ? error.message : 'Belum tersimpan. Coba lagi.'); }
+    finally { setSubmitting(false); }
   };
 
   return (
@@ -336,12 +345,13 @@ const AddEquipmentModal: React.FC<{ store: AppStore; onClose: () => void }> = ({
             />
           </div>
 
+          {submitError && <p className="field-error" role="alert">{submitError}</p>}
           <div className="pt-1 flex justify-end gap-2">
             <button type="button" onClick={onClose} className="btn btn-ghost">
               Batal
             </button>
-            <button type="submit" className="btn btn-primary">
-              Simpan
+            <button type="submit" disabled={submitting} className="btn btn-primary">
+              {submitting ? 'Menyimpan…' : 'Simpan'}
             </button>
           </div>
         </form>

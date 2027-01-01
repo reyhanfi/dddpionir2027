@@ -26,18 +26,23 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({ store, section, onCl
         : section === 'ALL_DDD' ? 'All DDD'
         : SUBDIVISION_META[section].label;
 
-  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss);
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
+  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss, { blocked: submitting });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !url.trim()) return;
-    store.addLink({
+    if (submitting || !title.trim() || !url.trim()) return;
+    setSubmitting(true); setSubmitError('');
+    try { await store.addLink({
       section,
       title: title.trim(),
       url: url.trim(),
       kind: detectedKind,
     });
     complete();
+    } catch (error) { setSubmitError(error instanceof Error ? error.message : 'Belum tersimpan. Coba lagi.'); }
+    finally { setSubmitting(false); }
   };
 
   return (
@@ -103,12 +108,13 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({ store, section, onCl
             </div>
           </div>
 
+          {submitError && <p className="field-error" role="alert">{submitError}</p>}
           <div className="pt-1 flex justify-end gap-2">
             <button type="button" onClick={onClose} className="btn btn-ghost">
               Batal
             </button>
-            <button type="submit" className="btn btn-primary">
-              Simpan
+            <button type="submit" disabled={submitting} className="btn btn-primary">
+              {submitting ? 'Menyimpan…' : 'Simpan'}
             </button>
           </div>
         </form>

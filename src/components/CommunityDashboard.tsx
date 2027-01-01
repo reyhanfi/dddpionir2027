@@ -1,5 +1,5 @@
 import { useModalMotion } from './useModalMotion';
-import { useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { ArrowRight, Check, Flame, Camera, Images, X } from 'lucide-react';
 import { useDailyStore } from '../store/useDailyStore';
 import { useAccount } from '../store/AccountContext';
@@ -14,11 +14,12 @@ import { dayKey, shiftDay, streakStats, dailyPhotoCount, MAX_DAILY_PHOTOS, weekS
 
 interface CommunityDashboardProps {
   onSeeAllPhotos?: () => void;
+  afterHero?: ReactNode;
   cameraRequest?: number;
   onCameraHandled?: () => void;
 }
 
-export function CommunityDashboard({ onSeeAllPhotos, cameraRequest = 0, onCameraHandled }: CommunityDashboardProps = {}) {
+export function CommunityDashboard({ afterHero, onSeeAllPhotos, cameraRequest = 0, onCameraHandled }: CommunityDashboardProps = {}) {
   const daily = useDailyStore();
   const account = useAccount();
   const [today, setToday] = useState(dayKey);
@@ -97,7 +98,7 @@ export function CommunityDashboard({ onSeeAllPhotos, cameraRequest = 0, onCamera
                     : done
                       ? 'Limit tercapai'
                       : streakActive
-                        ? 'Tambah streak'
+                        ? 'Tambah foto hari ini'
                         : 'Nyalakan streak'}
                 {!done && <ArrowRight size={16} />}
               </button>
@@ -115,6 +116,7 @@ export function CommunityDashboard({ onSeeAllPhotos, cameraRequest = 0, onCamera
       </div>
     </section>
 
+    {afterHero}
     {daily.error && <div className="daily-error" role="alert"><span>{daily.error}</span><button className="btn-ghost" onClick={() => void daily.refresh()}>Coba lagi</button></div>}
 
     <section className="locket-section" aria-labelledby="face-title">
@@ -132,7 +134,7 @@ export function CommunityDashboard({ onSeeAllPhotos, cameraRequest = 0, onCamera
         <div className="see-all-wrap">
           <button type="button" className="see-all-photos" onClick={onSeeAllPhotos}>
             <Images size={16} />
-            See all photo
+            Lihat semua foto
           </button>
         </div>
       )}

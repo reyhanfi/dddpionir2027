@@ -1,8 +1,9 @@
+import { PageSkeleton } from './Skeleton';
 import { DateTimePicker } from './DateTimePicker';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ProtectedPhoto } from './ProtectedPhoto';
 import { useModalMotion } from './useModalMotion';
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
@@ -20,7 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { AppStore } from '../store/useAppStore';
-import { Equipment, EquipmentLoan } from '../types';
+import { Equipment, EquipmentLoan, EquipmentBooking } from '../types';
 import {
   EQUIPMENT_CATEGORY_LABEL,
   EQUIPMENT_STATUS_META,
@@ -29,11 +30,15 @@ import {
   isOverdueDate,
 } from '../utils/labels';
 import { CameraCapture } from './CameraCapture';
+import { canManageRecord, isReserved, timeRangeError } from '../utils/bookingFlow';
+import { formatBookingRange } from '../utils/bookingCalendar';
 import { EquipmentCategoryIcon } from './DomainIcons';
 
 interface EquipmentDetailPageProps {
   store: AppStore;
   equipmentId: string;
+  pickupBookingId?: string;
+  returnLoanId?: string;
   onBack: () => void;
   onOpenBooking: (equipmentId: string) => void;
   onOpenEquipmentHistory: (equipmentId: string) => void;
@@ -42,6 +47,8 @@ interface EquipmentDetailPageProps {
 export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
   store,
   equipmentId,
+  pickupBookingId,
+  returnLoanId,
   onBack,
   onOpenBooking,
   onOpenEquipmentHistory,
@@ -52,11 +59,26 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
   if (foundEquipment) previousEquipment.current = foundEquipment;
   const equipment = foundEquipment || (confirmDelete ? previousEquipment.current : undefined);
   const [showBorrowModal, setShowBorrowModal] = useState(false);
+  const [pickupBooking, setPickupBooking] = useState<EquipmentBooking | undefined>();
+  const handledAction = useRef('');
+  useEffect(() => {
+    const action = pickupBookingId || returnLoanId;
+    if (!action || handledAction.current === action || store.loading) return;
+    if (pickupBookingId) {
+      const reservation = store.bookings.find(b => b.id === pickupBookingId && isReserved(b));
+      if (reservation && canManageRecord(reservation.bookerId, store.currentMemberId, store.isOrganizer)) { setPickupBooking(reservation); setShowBorrowModal(true); }
+    } else if (returnLoanId) {
+      const loan = store.loans.find(l => l.id === returnLoanId && l.status === 'BORROWED');
+      if (loan && canManageRecord(loan.borrowerId, store.currentMemberId, store.isOrganizer)) setShowReturnModal(true);
+    }
+    handledAction.current = action;
+  }, [pickupBookingId, returnLoanId, store.loading, store.bookings, store.loans, store.currentMemberId, store.isOrganizer]);
   const [showReturnModal, setShowReturnModal] = useState(false);
   const [zoomPhoto, setZoomPhoto] = useState<string | null>(null);
   const zoomMotion = useModalMotion(() => setZoomPhoto(null), { open: Boolean(zoomPhoto) });
 
   if (!equipment) {
+    if (store.loading) return <PageSkeleton />;
     return (
       <div key="equipment-missing" className="space-y-4 lg:mx-auto lg:max-w-2xl">
         <button onClick={onBack} className="btn btn-secondary">
@@ -88,7 +110,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
         </button>
 
         <div className="flex items-center gap-1.5">
-          {status === 'DI_SEKRE' && (
+          {status === 'DI_SEKRE' && store.isOrganizer && (
             <button
               onClick={handleDeleteEquipment}
               title="Hapus Alat"
@@ -100,7 +122,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
           )}
           <span className="tag" data-tone={statusMeta.tone}>
             <i />
-            {statusMeta.label}
+            {activeLoan ? 'Sedang dipinjam' : 'Di Sekre'}
           </span>
         </div>
       </div>
@@ -143,7 +165,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
         </div>
       </div>
 
-      {booking && <div className="equipment-booking-info"><strong>{status === 'DIBOOKING' ? 'Booking sedang berlangsung' : 'Booking berikutnya'}</strong><span>{booking.bookerName} · {formatDateTimeId(booking.startAt)} – {formatDateTimeId(booking.endAt)}</span></div>}
+      {booking && <div className="equipment-booking-info"><strong>{status === 'DIBOOKING' ? 'Jadwal sedang dipesan' : 'Ada booking mendatang'}</strong><span>{booking.bookerName} · {formatBookingRange(booking.startAt, booking.endAt)}</span><small>Booking belum berarti barang sudah diambil.</small></div>}
       {/* Active Loan Info */}
       {activeLoan && (
         <div className="card-flat p-4 space-y-3 tone-amber">
@@ -209,13 +231,16 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
       {/* Primary Action Button */}
       {!activeLoan ? (
         <button
-          onClick={() => setShowBorrowModal(true)}
+          onClick={() => {
+            const mine = store.bookings.find(b => b.equipmentId === equipment.id && isReserved(b) && b.bookerId === store.currentMemberId && new Date(b.endAt).getTime() > Date.now());
+            setPickupBooking(mine); setShowBorrowModal(true);
+          }}
           className="btn btn-primary btn-lg btn-block"
         >
           <Camera className="w-4 h-4" />
-          Pinjam Alat Ini
+          Konfirmasi pengambilan
         </button>
-      ) : (
+      ) : canManageRecord(activeLoan.borrowerId, store.currentMemberId, store.isOrganizer) ? (
         <button
           onClick={() => setShowReturnModal(true)}
           className="btn btn-primary btn-lg btn-block"
@@ -223,7 +248,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
           <RotateCcw className="w-4 h-4" />
           Kembalikan Alat
         </button>
-      )}
+      ) : <p className="field-hint">{activeLoan.borrowerId ? 'Pengembalian dikonfirmasi oleh peminjam atau admin.' : 'Catatan lama ini belum terhubung ke akun. Hubungi admin untuk mengonfirmasi pengembalian.'}</p>}
 
       {/* Branch Buttons: Booking & History for this item */}
       <div className="space-y-2">
@@ -266,6 +291,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
         <BorrowFormModal
           store={store}
           equipment={equipment}
+          booking={pickupBooking}
           onClose={() => setShowBorrowModal(false)}
         />
       )}
@@ -289,21 +315,28 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
   );
 };
 
-const BorrowFormModal: React.FC<{
+export const BorrowFormModal: React.FC<{
   store: AppStore;
   equipment: Equipment;
+  booking?: EquipmentBooking;
   onClose: () => void;
-}> = ({ store, equipment, onClose: onDismiss }) => {
-  const [borrowerName, setBorrowerName] = useState('');
+}> = ({ store, equipment, booking, onClose: onDismiss }) => {
+  const borrowerName = booking?.bookerName || store.currentMemberName;
   const [pickedUpAt, setPickedUpAt] = useState(() => getDateTimeLocalOffset(0));
-  const [dueReturnAt, setDueReturnAt] = useState(() => getDateTimeLocalOffset(1));
+  const [dueReturnAt, setDueReturnAt] = useState(() => {
+    if (!booking) return getDateTimeLocalOffset(1);
+    const end = new Date(booking.endAt);
+    const local = new Date(end.getTime() - end.getTimezoneOffset() * 60000);
+    return local.toISOString().slice(0, 16);
+  });
   const [pickupConditionNote, setPickupConditionNote] = useState('');
   const [pickupPhotoUrl, setPickupPhotoUrl] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  const rangeError = timeRangeError(pickedUpAt, dueReturnAt, true);
   const canSubmit =
-    !submitting &&
+    !submitting && !rangeError &&
     Boolean(borrowerName.trim()) &&
     Boolean(pickedUpAt) &&
     Boolean(dueReturnAt) &&
@@ -319,6 +352,7 @@ const BorrowFormModal: React.FC<{
     try {
       await store.borrowEquipment({
         equipmentId: equipment.id,
+        bookingId: booking?.id,
         borrowerName: borrowerName.trim(),
         pickedUpAt,
         dueReturnAt,
@@ -338,7 +372,7 @@ const BorrowFormModal: React.FC<{
       <div className="modal-sheet">
         <div className="modal-head">
           <div className="min-w-0">
-            <h3 className="text-[15px] font-semibold text-[var(--ink)]">Pinjam Alat</h3>
+            <h3 className="text-[15px] font-semibold text-[var(--ink)]">Konfirmasi pengambilan</h3>
             <p className="text-[12px] text-[var(--ink-3)] truncate">{equipment.name}</p>
           </div>
           <button onClick={onClose} aria-label="Tutup" className="modal-x">
@@ -355,11 +389,14 @@ const BorrowFormModal: React.FC<{
               autoFocus
               placeholder="Nama lengkap / PIC"
               value={borrowerName}
-              onChange={(e) => setBorrowerName(e.target.value)}
+              readOnly
+              aria-describedby="borrower-account-hint"
               className="input"
             />
           </div>
 
+          <p id="borrower-account-hint" className="field-hint">Identitas mengikuti akun peminjam.</p>
+          {booking && <div className="flow-summary"><strong>Dari booking</strong><span>{formatBookingRange(booking.startAt, booking.endAt)}</span></div>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="field-label">Kapan Diambil *</label>
@@ -371,6 +408,7 @@ const BorrowFormModal: React.FC<{
             </div>
           </div>
 
+          {rangeError && <p className="field-error" role="alert">{rangeError}</p>}
           <div>
             <label className="field-label">Catatan Kondisi (Opsional)</label>
             <input
@@ -389,6 +427,7 @@ const BorrowFormModal: React.FC<{
             onClear={() => setPickupPhotoUrl('')}
           />
 
+          {!pickupPhotoUrl && <p className="field-hint">Tambahkan foto kondisi barang untuk mengaktifkan konfirmasi.</p>}
           {submitError && (
             <div className="alert-banner" data-tone="crit">
               {submitError}
@@ -426,7 +465,7 @@ const ReturnFormModal: React.FC<{
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const canSubmit = !submitting && Boolean(returnPhotoUrl);
+  const canSubmit = !submitting && Boolean(returnPhotoUrl) && (!hasIssue || Boolean(returnConditionNote.trim()));
 
   const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss, { blocked: submitting });
 
@@ -494,10 +533,11 @@ const ReturnFormModal: React.FC<{
           </div>
 
           <div>
-            <label className="field-label">Catatan Pengembalian (Opsional)</label>
+            <label className="field-label">Catatan Pengembalian {hasIssue ? '*' : '(Opsional)'}</label>
             <input
               type="text"
-              placeholder="Sudah taruh di sekre / diserahkan ke pemilik..."
+              required={hasIssue}
+              placeholder={hasIssue ? 'Jelaskan kerusakan atau kelengkapan yang kurang' : 'Sudah taruh di sekre / diserahkan ke pemilik...'}
               value={returnConditionNote}
               onChange={(e) => setReturnConditionNote(e.target.value)}
               className="input"
@@ -511,6 +551,8 @@ const ReturnFormModal: React.FC<{
             onClear={() => setReturnPhotoUrl('')}
           />
 
+          {!returnPhotoUrl && <p className="field-hint">Tambahkan foto kondisi saat dikembalikan.</p>}
+          {hasIssue && !returnConditionNote.trim() && <p className="field-error">Jelaskan masalah barang sebelum mengirim.</p>}
           {submitError && (
             <div className="alert-banner" data-tone="crit">
               {submitError}
@@ -531,7 +573,7 @@ const ReturnFormModal: React.FC<{
               disabled={!canSubmit}
               className={`btn btn-block sm:btn-block ${hasIssue ? 'btn-danger' : 'btn-primary'}`}
             >
-              {submitting ? 'Mengunggah foto...' : 'Selesai & Taruh di Sekre'}
+              {submitting ? 'Mengunggah foto...' : 'Konfirmasi pengembalian'}
             </button>
           </div>
         </form>

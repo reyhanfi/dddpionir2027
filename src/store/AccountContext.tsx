@@ -11,6 +11,7 @@ function useAccountState() {
   const [loading, setLoading] = useState(Boolean(supabase));
   const [error, setError] = useState('');
   const [showAccount, setShowAccount] = useState(false);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const profileRevision = useRef(0);
   const activeUserId = useRef<string | null>(null);
   const currentProfile = useRef<MemberProfile | null>(null);
@@ -45,12 +46,14 @@ function useAccountState() {
     let active = true;
     let revision = 0;
     const { data: { subscription } } = client.auth.onAuthStateChange((event, session) => {
+      if (event === 'PASSWORD_RECOVERY') { setPasswordRecovery(true); setShowAccount(true); }
       revision++;
       if (event === 'SIGNED_OUT') {
         profileRevision.current++;
         activeUserId.current = null;
         currentProfile.current = null;
         setUser(null); setProfile(null); setError(''); setLoading(false);
+        setPasswordRecovery(false);
         return;
       }
       // Run profile queries outside Supabase's auth callback lock.
@@ -95,12 +98,15 @@ function useAccountState() {
     if (!supabase || !user) throw new Error('Masuk terlebih dahulu.');
     if (!name.trim() || name.trim().length > 40 || !['DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL'].includes(subdivision)) throw new Error('Lengkapi nama dan subdivisi.');
     const next = { id: user.id, name: name.trim(), subdivision };
-    const result = await supabase.from('member_profiles').upsert(next);
-    if (result.error) throw new Error('Profil belum tersimpan. Periksa setup accounts.sql.');
-    currentProfile.current = { ...next, isOrganizer: profile?.isOrganizer ?? false };
+    const result = profile
+      ? await supabase.from('member_profiles').update({ name: next.name }).eq('id', user.id).select('id,name,subdivision,is_organizer').single()
+      : await supabase.from('member_profiles').insert(next).select('id,name,subdivision,is_organizer').single();
+    if (result.error) throw new Error('Profil belum tersimpan. Periksa koneksi dan coba lagi.');
+    currentProfile.current = { id: result.data.id, name: result.data.name, subdivision: result.data.subdivision, isOrganizer: result.data.is_organizer === true };
     setProfile(currentProfile.current); setError('');
   }
   return { user, profile, loading, error, showAccount, setShowAccount, saveProfile,
+    passwordRecovery, finishPasswordRecovery: () => setPasswordRecovery(false),
     refresh: () => loadProfile(user),
     logout: async () => {
       if (!supabase) return;

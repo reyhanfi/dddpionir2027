@@ -1,7 +1,6 @@
 import { MobileNavigation } from './components/MobileNavigation';
 import React, { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react';
 import {
-  Archive,
   CalendarRange,
   Camera,
   ChevronRight,
@@ -125,7 +124,7 @@ export function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const visibleSubdivisions = account.profile?.isOrganizer ? SUBDIVISIONS : account.profile ? [account.profile.subdivision] : [];
+  const visibleSubdivisions = account.profile?.isOrganizer || account.profile?.subdivision === 'INTERNAL' ? SUBDIVISIONS : account.profile ? [account.profile.subdivision] : [];
   const openAccount = () => { setMobileNavOpen(false); account.setShowAccount(true); };
   const canAccessSection = (section: LinkSection) => canAccessLinkSection(account.profile, section);
   const handleOpenSubdivision = (sub: Subdivision) => {
@@ -139,8 +138,8 @@ export function App() {
     if (canAccessSection(section)) pushRoute({ page: 'LINKS', section });
   };
   useEffect(() => {
-    if (currentRoute.page === 'LINKS' && !canAccessSection(currentRoute.section)) setRouteStack([{ page: 'HOME' }]);
-  }, [account.user?.id, account.profile?.subdivision, account.profile?.isOrganizer]);
+    if (currentRoute.page === 'LINKS' && !canAccessSection(currentRoute.section)) goHome();
+  }, [account.user?.id, account.profile?.subdivision, account.profile?.isOrganizer, currentRoute]);
 
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1023px)');
@@ -198,7 +197,7 @@ export function App() {
       ? 'Dashboard'
       : currentRoute.page === 'LINKS'
         ? currentRoute.section === 'JUNDAN'
-          ? 'Arsip Organizer'
+          ? 'Beranda'
           : currentRoute.section === 'UMUM'
             ? 'Info & Agenda Umum'
             : currentRoute.section === 'ALL_DDD' ? 'Info & Agenda Umum'
@@ -296,19 +295,9 @@ export function App() {
               <FolderKanban className="w-4 h-4" />
               Info &amp; Agenda Umum
             </button>
-            {store.isOrganizer && (
-              <button
-                type="button"
-                onClick={() => handleOpenSection('JUNDAN')}
-                className="side-a"
-                data-active={activeKey === 'JUNDAN' || undefined}
-              >
-                <Archive className="w-4 h-4" />
-                Arsip Organizer
-              </button>
-            )}
 
-            <span className="side-sec">Subdivisi kamu</span>{!account.profile && !accountPending && <button className="side-a" onClick={openAccount}>Masuk untuk akses subdivisi</button>}
+
+            <span className="side-sec">Subdivisi</span>{!account.profile && !accountPending && <button className="side-a" onClick={openAccount}>Masuk untuk akses subdivisi</button>}
             {visibleSubdivisions.map((sub) => {
               const meta = SUBDIVISION_META[sub];
               return (
@@ -443,7 +432,7 @@ export function App() {
               </div>
             )}
 
-            {/* SUBDIVISION / UMUM / JUNDAN LINKS */}
+            {/* SUBDIVISION / UMUM LINKS */}
             {currentRoute.page === 'LINKS' &&
               canAccessSection(currentRoute.section) && (
                 <SubdivisionLinksPage

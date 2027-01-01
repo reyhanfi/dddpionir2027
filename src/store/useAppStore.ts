@@ -15,7 +15,7 @@ import {
 import { canManageRecord, isReserved, timeRangeError } from '../utils/bookingFlow';
 import { detectLinkKind } from '../utils/labels';
 import { useAccount } from './AccountContext';
-import { canAccessLinkSection, hasSignedInProfile, requireSignedInProfile } from '../utils/access';
+import { canAccessLinkSection, canAddLinkSection, hasSignedInProfile, requireSignedInProfile } from '../utils/access';
 
 interface PersistedState {
   links: HubLink[];
@@ -71,7 +71,7 @@ export function useAppStore() {
     setSyncError(null);
     try {
       const [linksRes, eqRes, loansRes, bookingsRes] = await Promise.all([
-        supabase.from('hub_links').select('*').order('created_at', { ascending: false }),
+        supabase.from('hub_links').select('*').neq('section', 'JUNDAN').order('created_at', { ascending: false }),
         supabase.from('equipment').select('*').order('created_at', { ascending: false }),
         supabase.from('equipment_loans').select('*').order('created_at', { ascending: false }),
         supabase.from('equipment_bookings').select('*').order('start_at', { ascending: true }),
@@ -186,6 +186,7 @@ export function useAppStore() {
     kind?: LinkKind;
   }) => {
     requireAccount();
+    if (!canAddLinkSection(account.profile, input.section)) throw new Error('Kamu hanya memiliki akses lihat pada subdivisi ini.');
     const normalizedUrl = /^https?:\/\//i.test(input.url) ? input.url : `https://${input.url}`;
     try { const target = new URL(normalizedUrl); if (!['https:', 'http:'].includes(target.protocol)) throw new Error(); } catch { throw new Error('Isi alamat tautan yang valid, misalnya https://docs.google.com/...'); }
     const newLink: HubLink = {

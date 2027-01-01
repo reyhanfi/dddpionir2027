@@ -6,20 +6,20 @@ import ts from 'typescript';
 const { outputText } = ts.transpileModule(readFileSync(new URL('../src/utils/access.ts', import.meta.url), 'utf8'), {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2020 },
 });
-const { canAccessLinkSection, mergeSharedLinks, hasSignedInProfile, requireSignedInProfile } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { canAccessLinkSection, canAddLinkSection, mergeSharedLinks, hasSignedInProfile, requireSignedInProfile } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 const sections = ['UMUM', 'ALL_DDD', 'DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL', 'JUNDAN'];
 
 test('pengunjung tidak dapat membaca bagian fitur apa pun', () => {
   assert.deepEqual(sections.filter(section => canAccessLinkSection(null, section)), []);
 });
 test('setiap anggota memperoleh subdivisi sendiri dan All DDD, dengan Info Umum tetap terpisah', () => {
-  for (const subdivision of ['DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL']) {
+  for (const subdivision of ['DESIGN', 'DEKOR', 'EDITING', 'DOKUM']) {
     const profile = { subdivision, isOrganizer: false };
     assert.deepEqual(sections.filter(section => canAccessLinkSection(profile, section)), ['UMUM', 'ALL_DDD', subdivision]);
   }
 });
-test('admin dapat membaca semua subdivisi dan arsip internal', () => {
-  assert.deepEqual(sections.filter(section => canAccessLinkSection({ subdivision: 'DESIGN', isOrganizer: true }, section)), sections);
+test('admin dapat membaca semua subdivisi; bagian organizer lama dinonaktifkan', () => {
+  assert.deepEqual(sections.filter(section => canAccessLinkSection({ subdivision: 'DESIGN', isOrganizer: true }, section)), sections.filter(section => section !== 'JUNDAN'));
 });
 test('keluar dari akun langsung menghapus izin kategori privat', () => {
   assert.equal(canAccessLinkSection({ subdivision: 'EDITING', isOrganizer: false }, 'EDITING'), true);
@@ -45,4 +45,18 @@ test('fitur memerlukan sesi akun dan profil yang cocok, bukan profil/peran lokal
   assert.equal(hasSignedInProfile({ id: 'a' }, { id: 'a' }), true);
   assert.throws(() => requireSignedInProfile(null, null), /Masuk/);
   assert.throws(() => requireSignedInProfile({ id: 'a' }, { id: 'b' }), /Masuk/);
+});
+
+test('pengurus Internal dapat melihat semua subdivisi tanpa memperoleh arsip atau hak admin', () => {
+  const internal = { subdivision: 'INTERNAL', isOrganizer: false };
+  assert.deepEqual(sections.filter(section => canAccessLinkSection(internal, section)), sections.filter(section => section !== 'JUNDAN'));
+  assert.deepEqual(sections.filter(section => canAddLinkSection(internal, section)), ['UMUM', 'ALL_DDD', 'INTERNAL']);
+  assert.equal(canAccessLinkSection({ subdivision: 'EDITING', isOrganizer: false }, 'INTERNAL'), false);
+  assert.equal(canAddLinkSection(null, 'UMUM'), false);
+});
+
+test('bagian Organizer lama tidak dapat dibuka atau ditambah dari UI, termasuk oleh admin', () => {
+  const admin = { subdivision: 'INTERNAL', isOrganizer: true };
+  assert.equal(canAccessLinkSection(admin, 'JUNDAN'), false);
+  assert.equal(canAddLinkSection(admin, 'JUNDAN'), false);
 });

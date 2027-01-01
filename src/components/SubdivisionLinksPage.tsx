@@ -1,4 +1,5 @@
 import { ConfirmDialog } from './ConfirmDialog';
+import { canAddLinkSection } from '../utils/access';
 import React, { useState } from 'react';
 import {
   Archive,
@@ -33,7 +34,7 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
   onBack,
 }) => {
   const account = useAccount();
-  const canAdd = Boolean(account.profile);
+  const canAdd = canAddLinkSection(account.profile, section);
   const [showAddModal, setShowAddModal] = useState(false);
   const [deletingLink, setDeletingLink] = useState<HubLink | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -53,7 +54,7 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
   const isUmum = section === 'UMUM';
   const isAllDdd = section === 'ALL_DDD';
   const title = isJundan
-    ? 'Arsip Organizer'
+    ? 'Tautan'
     : isUmum
       ? 'Info & Agenda Umum'
       : isAllDdd ? 'All DDD'

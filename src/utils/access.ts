@@ -5,6 +5,13 @@ export function mergeSharedLinks(links: HubLink[]): HubLink[] {
 }
 
 export function canAccessLinkSection(profile: { subdivision: Subdivision; isOrganizer: boolean } | null, section: LinkSection): boolean {
+  if (section === 'JUNDAN') return false;
+  return Boolean(profile && (profile.isOrganizer || section === 'UMUM' || section === 'ALL_DDD' || section === profile.subdivision
+    || (profile.subdivision === 'INTERNAL' && ['DESIGN', 'DEKOR', 'EDITING', 'DOKUM', 'INTERNAL'].includes(section))));
+}
+
+export function canAddLinkSection(profile: { subdivision: Subdivision; isOrganizer: boolean } | null, section: LinkSection): boolean {
+  if (section === 'JUNDAN') return false;
   return Boolean(profile && (profile.isOrganizer || section === 'UMUM' || section === 'ALL_DDD' || section === profile.subdivision));
 }
 

@@ -48,6 +48,7 @@ Thumbs.db
 .env*
 *.env
 *.env.*
+.env/local
 
 # Local credentials
 .aws/
@@ -60,3 +61,4 @@ service_account*.json
 *.key
 *.p12
 *.pfx
+.vercel

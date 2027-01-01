@@ -197,7 +197,7 @@ export function App() {
       ? 'Dashboard'
       : currentRoute.page === 'LINKS'
         ? currentRoute.section === 'JUNDAN'
-          ? 'jundan'
+          ? 'Arsip Organizer'
           : currentRoute.section === 'UMUM'
             ? 'Info & Agenda Umum'
             : currentRoute.section === 'ALL_DDD' ? 'Info & Agenda Umum'
@@ -302,7 +302,7 @@ export function App() {
                 data-active={activeKey === 'JUNDAN' || undefined}
               >
                 <Archive className="w-4 h-4" />
-                jundan
+                Arsip Organizer
               </button>
             )}
 

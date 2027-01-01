@@ -51,7 +51,7 @@ export const SubdivisionLinksPage: React.FC<SubdivisionLinksPageProps> = ({
   const isUmum = section === 'UMUM';
   const isAllDdd = section === 'ALL_DDD';
   const title = isJundan
-    ? 'jundan'
+    ? 'Arsip Organizer'
     : isUmum
       ? 'Info & Agenda Umum'
       : isAllDdd ? 'All DDD'

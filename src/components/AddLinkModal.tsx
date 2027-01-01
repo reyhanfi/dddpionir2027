@@ -20,7 +20,7 @@ export const AddLinkModal: React.FC<AddLinkModalProps> = ({ store, section, onCl
   const detectedKind = manualKind ?? detectLinkKind(url);
   const sectionLabel =
     section === 'JUNDAN'
-      ? 'jundan'
+      ? 'Arsip Organizer'
       : section === 'UMUM'
         ? 'Info & Agenda'
         : section === 'ALL_DDD' ? 'All DDD'

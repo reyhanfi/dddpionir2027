@@ -21,6 +21,9 @@ lighthouse-reports/
 # Local deployment metadata and generated schedules
 .vercel/
 
+# Private local setup notes (keep on this computer, never commit)
+/docs/
+
 # Python image tooling
 __pycache__/
 *.py[cod]

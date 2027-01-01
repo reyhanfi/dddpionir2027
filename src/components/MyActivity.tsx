@@ -14,17 +14,17 @@ export function MyActivity({ store, compact = false, onNavigate }: { store: AppS
   const visibleLoans = compact ? activity.loans.slice(0, 2) : activity.loans;
   const visibleBookings = compact ? activity.bookings.slice(0, 2) : activity.bookings;
   return <section className="my-activity" aria-labelledby={compact ? 'activity-home-title' : 'activity-title'}>
-    <div className="activity-heading"><div><h2 id={compact ? 'activity-home-title' : 'activity-title'}>Aktivitas saya</h2><p>Booking dan barang yang perlu kamu tindak lanjuti.</p></div>{compact && <button type="button" className="btn btn-ghost" onClick={() => onNavigate({ page: 'MY_ACTIVITY' })}>Lihat semua<ArrowRight size={16} /></button>}</div>
+    <div className="activity-heading"><div><h2 id={compact ? 'activity-home-title' : 'activity-title'}>Aktivitas saya</h2></div>{compact && <button type="button" className="btn btn-ghost" onClick={() => onNavigate({ page: 'MY_ACTIVITY' })}>Lihat semua<ArrowRight size={16} /></button>}</div>
     {store.loading && !store.equipment.length ? <div className="activity-summary" role="status" aria-label="Memuat aktivitas">{[1,2,3].map(n => <div key={n} className="skeleton activity-skeleton" />)}</div> : <>
       <div className="activity-summary">
         <div><CalendarRange size={18} /><strong>{activity.bookings.length}</strong><span>Booking aktif</span></div>
         <div><PackageCheck size={18} /><strong>{activity.loans.length}</strong><span>Sedang dipinjam</span></div>
         <div data-overdue={overdue > 0 || undefined}><AlertTriangle size={18} /><strong>{overdue}</strong><span>Lewat rencana kembali</span></div>
       </div>
-      {activity.loans.length + activity.bookings.length === 0 ? <div className="activity-empty"><p>Belum ada aktivitas aktif. Cari barang dan pilih jadwal peminjamanmu.</p><button type="button" className="btn btn-secondary" onClick={() => onNavigate({ page: 'EQUIPMENT_LIST' })}>Cari alat</button></div> : <div className="activity-items">
+      {activity.loans.length + activity.bookings.length === 0 ? <div className="activity-empty"><p>Belum ada aktivitas.</p><button type="button" className="btn btn-secondary" onClick={() => onNavigate({ page: 'EQUIPMENT_LIST' })}>Cari alat</button></div> : <div className="activity-items">
         {visibleLoans.map(loan => <article key={loan.id} className="activity-item" data-overdue={new Date(loan.dueReturnAt).getTime() < Date.now() || undefined}>
           <div className="activity-item-head"><h3>{name(loan.equipmentId)}</h3><span className="tag" data-tone={new Date(loan.dueReturnAt).getTime() < Date.now() ? 'crit' : 'warn'}>{new Date(loan.dueReturnAt).getTime() < Date.now() ? 'Terlambat' : 'Dipinjam'}</span></div>
-          <p><Clock size={15} />{formatBookingRange(loan.pickedUpAt, loan.dueReturnAt)}</p><small>Waktu akhir adalah rencana pengembalian; status tetap dipinjam sampai dikonfirmasi.</small>
+          <p><Clock size={15} />{formatBookingRange(loan.pickedUpAt, loan.dueReturnAt)}</p>
           <button type="button" className="btn btn-primary" onClick={() => onNavigate({ page: 'EQUIPMENT_DETAIL', equipmentId: loan.equipmentId, returnLoanId: loan.id })}>Kembalikan barang</button>
         </article>)}
         {visibleBookings.map(booking => <article key={booking.id} className="activity-item">

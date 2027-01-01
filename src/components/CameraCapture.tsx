@@ -126,7 +126,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
       } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
         setErrorMsg('Kamera tidak ditemukan di perangkat ini. Gunakan Galeri untuk unggah foto.');
       } else if (!window.isSecureContext) {
-        setErrorMsg('Kamera langsung butuh HTTPS. Setelah deploy akan otomatis aktif.');
+        setErrorMsg('Kamera membutuhkan HTTPS. Buka situs melalui HTTPS atau gunakan Galeri.');
       } else {
         setErrorMsg('Kamera gagal dibuka. Coba lagi atau gunakan Kamera HP / Galeri.');
       }
@@ -322,13 +322,7 @@ export const CameraCapture: React.FC<CameraCaptureProps> = ({
       ) : (
         /* State 3: Idle Capture Box */
         <div className="rounded-[14px] border-2 border-dashed border-[var(--border)] bg-[var(--surface-2)] p-4 text-center space-y-3">
-          <p className="text-[12px] font-semibold text-[var(--ink-2)]">
-            {starting
-              ? 'Mengaktifkan kamera...'
-              : compressing
-                ? 'Mengompres foto...'
-                : preferredFacing === 'user' ? 'Ambil foto wajah untuk absen hari ini' : 'Ambil Foto Kondisi Alat'}
-          </p>
+          {(starting || compressing) && <p className="text-[12px] font-semibold text-[var(--ink-2)]" role="status">{starting ? 'Mengaktifkan kamera…' : 'Memproses foto…'}</p>}
 
           {!autoStart && (
             <div className="flex flex-wrap items-center justify-center gap-2">

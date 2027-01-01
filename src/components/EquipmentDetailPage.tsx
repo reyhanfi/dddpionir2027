@@ -165,7 +165,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
         </div>
       </div>
 
-      {booking && <div className="equipment-booking-info"><strong>{status === 'DIBOOKING' ? 'Jadwal sedang dipesan' : 'Ada booking mendatang'}</strong><span>{booking.bookerName} · {formatBookingRange(booking.startAt, booking.endAt)}</span><small>Booking belum berarti barang sudah diambil.</small></div>}
+      {booking && <div className="equipment-booking-info"><strong>{status === 'DIBOOKING' ? 'Jadwal sedang dipesan' : 'Ada booking mendatang'}</strong><span>{booking.bookerName} · {formatBookingRange(booking.startAt, booking.endAt)}</span></div>}
       {/* Active Loan Info */}
       {activeLoan && (
         <div className="card-flat p-4 space-y-3 tone-amber">
@@ -248,7 +248,7 @@ export const EquipmentDetailPage: React.FC<EquipmentDetailPageProps> = ({
           <RotateCcw className="w-4 h-4" />
           Kembalikan Alat
         </button>
-      ) : <p className="field-hint">{activeLoan.borrowerId ? 'Pengembalian dikonfirmasi oleh peminjam atau admin.' : 'Catatan lama ini belum terhubung ke akun. Hubungi admin untuk mengonfirmasi pengembalian.'}</p>}
+      ) : <p className="field-hint">{activeLoan.borrowerId ? 'Pengembalian oleh peminjam atau admin.' : 'Catatan lama. Hubungi admin untuk pengembalian.'}</p>}
 
       {/* Branch Buttons: Booking & History for this item */}
       <div className="space-y-2">
@@ -390,12 +390,10 @@ export const BorrowFormModal: React.FC<{
               placeholder="Nama lengkap / PIC"
               value={borrowerName}
               readOnly
-              aria-describedby="borrower-account-hint"
               className="input"
             />
           </div>
 
-          <p id="borrower-account-hint" className="field-hint">Identitas mengikuti akun peminjam.</p>
           {booking && <div className="flow-summary"><strong>Dari booking</strong><span>{formatBookingRange(booking.startAt, booking.endAt)}</span></div>}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
@@ -427,7 +425,7 @@ export const BorrowFormModal: React.FC<{
             onClear={() => setPickupPhotoUrl('')}
           />
 
-          {!pickupPhotoUrl && <p className="field-hint">Tambahkan foto kondisi barang untuk mengaktifkan konfirmasi.</p>}
+          {!pickupPhotoUrl && <p className="field-hint">Tambahkan foto untuk melanjutkan.</p>}
           {submitError && (
             <div className="alert-banner" data-tone="crit">
               {submitError}
@@ -551,7 +549,7 @@ const ReturnFormModal: React.FC<{
             onClear={() => setReturnPhotoUrl('')}
           />
 
-          {!returnPhotoUrl && <p className="field-hint">Tambahkan foto kondisi saat dikembalikan.</p>}
+          {!returnPhotoUrl && <p className="field-hint">Tambahkan foto untuk melanjutkan.</p>}
           {hasIssue && !returnConditionNote.trim() && <p className="field-error">Jelaskan masalah barang sebelum mengirim.</p>}
           {submitError && (
             <div className="alert-banner" data-tone="crit">

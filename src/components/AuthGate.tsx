@@ -10,7 +10,7 @@ export function AuthGate() {
   return <div className="auth-gate">
     <header className="auth-gate-header"><div className="auth-gate-brand"><img src="/media/ddd-logo.webp" width={45} height={45} alt="Logo DDD" /><span><strong>DDD Hub</strong><small>PIONIR 2027</small></span></div><PwaControls /></header>
     <main className="auth-gate-main">
-      <section className="auth-gate-copy"><span className="auth-gate-lock"><LockKeyhole size={23} /></span><h1>{account.user && account.error ? 'Koneksi terganggu.' : account.user ? 'Lengkapi profilmu dulu.' : 'DDD Hub'}</h1><p>{account.user && account.error ? 'Sesi kamu tetap tersimpan. Coba muat ulang profil.' : account.user ? 'Pilih nama dan subdivisi kamu.' : 'Masuk untuk mengakses fitur DDD.'}</p>
+      <section className="auth-gate-copy"><span className="auth-gate-lock"><LockKeyhole size={23} /></span><h1>{account.user && account.error ? 'Koneksi terganggu.' : account.user ? 'Lengkapi profilmu dulu.' : 'DDD Hub'}</h1>{account.user && account.error && <p>Coba muat ulang profil.</p>}
         {account.user && account.error ? (
           <button type="button" className="daily-play" disabled={account.loading} onClick={() => void account.refresh()}>{account.loading ? 'Memuat…' : 'Coba lagi'}</button>
         ) : (

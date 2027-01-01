@@ -8,7 +8,6 @@ import {
   FolderKanban,
   History,
   Home,
-  Menu,
   Package,
   RefreshCw,
   ShieldCheck,
@@ -404,7 +403,6 @@ export function App() {
               >
                 <RefreshCw className={`w-4 h-4 ${store.loading ? 'animate-spin' : ''}`} />
               </button>
-              <button ref={mobileNavTrigger} type="button" className="mobile-menu-button" aria-label="Buka menu navigasi" aria-expanded={mobileNavOpen} aria-controls="main-navigation" onClick={() => setMobileNavOpen(true)}><Menu size={20} /></button>
             </div>
           </header>
 
@@ -510,12 +508,10 @@ export function App() {
         </main>
       </div>
 
-      {!mobileNavOpen && (
-        <MobileNavigation activeKey={activeKey} onHome={goHome}
+        <MobileNavigation activeKey={activeKey} onHome={goHome} hiddenByDrawer={mobileNavOpen} menuButtonRef={mobileNavTrigger}
           onEquipment={() => navigate({ page: 'EQUIPMENT_LIST' })}
           onAttendance={() => { if (currentRoute.page !== 'HOME') navigate({ page: 'HOME' }); setCameraRequest(n => n + 1); }}
           onActivity={() => navigate({ page: 'MY_ACTIVITY' })} onMenu={() => setMobileNavOpen(true)} />
-      )}
 
       {store.notice && <div className="app-toast" role="status"><span>{store.notice}</span><button type="button" aria-label="Tutup pemberitahuan" onClick={store.dismissNotice}><X size={18} /></button></div>}
       <AccountModal />

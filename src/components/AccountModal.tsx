@@ -45,7 +45,7 @@ export function AccountModal() {
   const close = motion.close;
   return <dialog {...motion.dialogProps} className="daily-dialog account-dialog animated-modal" aria-labelledby="account-title">
     <div className="game-title-row"><h2 id="account-title">{recovery ? 'Buat kata sandi baru' : account.user ? 'Profil kamu' : forgot ? 'Pulihkan akun' : register ? 'Daftar akun' : 'Masuk'}</h2><button className="icon-btn" aria-label="Tutup akun" disabled={busy} onClick={close}><X size={18} /></button></div>
-    {!supabase ? <p className="game-message">Login tersedia setelah Supabase dihubungkan. Hubungi pengelola untuk menyiapkan layanan akun.</p> : account.loading ? <p>Memuat profil…</p> : <form onSubmit={async event => {
+    {!supabase ? <p className="game-message">Login belum tersedia. Hubungi admin.</p> : account.loading ? <p>Memuat profil…</p> : <form onSubmit={async event => {
       event.preventDefault(); setError(''); setNotice('');
       if (recovery && password !== repeatPassword) { setError('Kedua kata sandi belum sama. Periksa kembali.'); return; }
       if (!account.user && (register || forgot) && cooldown) { setError(`Tunggu ${cooldown} detik sebelum meminta email lagi.`); return; }
@@ -61,14 +61,14 @@ export function AccountModal() {
           setCooldown(60);
           const result = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
           if (result.error) throw result.error;
-          setNotice('Jika email terdaftar, tautan pemulihan akan dikirim. Periksa Kotak Masuk dan Spam.');
+          setNotice('Jika email terdaftar, tautan pemulihan akan dikirim. Cek juga Spam.');
         }
         else if (register) {
           setCooldown(60);
           const result = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim(), subdivision }, emailRedirectTo: window.location.origin } });
           if (result.error) throw result.error;
           if (result.data.session) account.setShowAccount(false);
-          else setNotice('Cek email untuk konfirmasi akun. Setelah dikonfirmasi, kembali ke sini dan masuk.');
+          else setNotice('Cek email untuk konfirmasi, lalu masuk.');
         } else {
           const result = await supabase.auth.signInWithPassword({ email: email.trim(), password });
           if (result.error) throw result.error;
@@ -80,7 +80,7 @@ export function AccountModal() {
       {account.user && !recovery && <p className="account-email">Email: {account.user.email}</p>}
       {!recovery && (register || account.user) && <>
         <label className="game-name">Nama<input required maxLength={40} value={name} onChange={event => setName(event.target.value)} disabled={busy} autoComplete="nickname" /></label>
-        <label className="game-name">Subdivisi<select required aria-label="Subdivisi akun" value={subdivision} onChange={event => setSubdivision(event.target.value as Subdivision)} disabled={busy || Boolean(account.profile)}><option value="">Pilih subdivisi</option>{SUBDIVISIONS.filter(sub => sub !== 'INTERNAL' || account.profile?.subdivision === 'INTERNAL').map(sub => <option key={sub} value={sub}>{SUBDIVISION_META[sub].label}</option>)}</select>{account.profile && <small>Perubahan subdivisi melalui admin.</small>}</label>
+        <label className="game-name">Subdivisi<select required aria-label="Subdivisi akun" value={subdivision} onChange={event => setSubdivision(event.target.value as Subdivision)} disabled={busy || Boolean(account.profile)}><option value="">Pilih subdivisi</option>{SUBDIVISIONS.filter(sub => sub !== 'INTERNAL' || account.profile?.subdivision === 'INTERNAL').map(sub => <option key={sub} value={sub}>{SUBDIVISION_META[sub].label}</option>)}</select>{account.profile && <small>Ubah subdivisi melalui admin.</small>}</label>
       </>}
       {!account.user && !recovery && <label className="game-name">Email<input type="email" required value={email} onChange={event => setEmail(event.target.value)} autoComplete="email" disabled={busy} /></label>}
       {(recovery || (!account.user && !forgot)) && <>
@@ -91,7 +91,7 @@ export function AccountModal() {
       {notice && <p className="account-notice" role="status">{notice}</p>}
       <button className="daily-play game-submit" disabled={busy || (!account.user && (register || forgot) && cooldown > 0)}>{busy ? 'Memproses…' : recovery ? 'Simpan kata sandi baru' : forgot ? 'Kirim tautan pemulihan' : account.user ? 'Simpan profil' : register ? 'Daftar akun' : 'Masuk'}</button>
       {!account.user && !recovery && <>
-        {cooldown > 0 && <p className="field-hint" role="status">Permintaan email berikutnya dalam {cooldown} detik. Batas layanan tetap berlaku.</p>}
+        {cooldown > 0 && <p className="field-hint" role="status">Kirim ulang dalam {cooldown} detik.</p>}
         {!register && !forgot && <button type="button" className="account-switch" disabled={busy} onClick={() => { setForgot(true); setPassword(''); setPasswordVisible(false); setError(''); setNotice(''); }}>Lupa kata sandi?</button>}
         {!forgot && <button type="button" className="account-switch" disabled={busy || cooldown > 0} onClick={() => void resend()}>Kirim ulang konfirmasi email</button>}
       </>}

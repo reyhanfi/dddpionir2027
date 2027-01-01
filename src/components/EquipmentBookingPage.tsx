@@ -435,7 +435,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
               </button>
             </div>
 
-            <div className="month-cal-legend"><span><i className="is-booking" />Booking</span><span><i className="is-loan" />Dipinjam</span><span className="month-cal-hint">{calendarView === 'calendar' ? 'Pilih tanggal untuk semua jadwal' : 'Ketuk jadwal untuk melihat detail'}</span></div>
+            <div className="month-cal-legend"><span><i className="is-booking" />Booking</span><span><i className="is-loan" />Dipinjam</span></div>
             {calendarView === 'calendar' && <>
             <div className="month-cal-weekdays" aria-hidden="true">
               {WEEKDAYS.map((wd) => (
@@ -522,7 +522,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
             </div>
             </>}
             {calendarView === 'agenda' && <div className="booking-agenda">
-              {eventsByDay.size === 0 ? <div className="empty-state"><CalendarRange size={26} /><h3>Tidak ada jadwal bulan ini</h3><p>Ganti bulan atau buat booking untuk menjadwalkan peminjaman.</p><button type="button" className="btn btn-secondary" onClick={() => openBookingForDate(selectedDate)}>Buat booking</button></div> : Array.from(eventsByDay.entries()).map(([day, events]) => <section key={day} aria-label={`Agenda ${day}`} className="agenda-day"><h3>{formatSelectedDateLabel(new Date(`${day}T00:00:00`))}<span>{events.length} jadwal</span></h3><div className="grid gap-2 lg:grid-cols-2">{events.map(renderEvent)}</div></section>)}
+              {eventsByDay.size === 0 ? <div className="empty-state"><CalendarRange size={26} /><h3>Tidak ada jadwal bulan ini</h3><button type="button" className="btn btn-secondary" onClick={() => openBookingForDate(selectedDate)}>Buat booking</button></div> : Array.from(eventsByDay.entries()).map(([day, events]) => <section key={day} aria-label={`Agenda ${day}`} className="agenda-day"><h3>{formatSelectedDateLabel(new Date(`${day}T00:00:00`))}<span>{events.length} jadwal</span></h3><div className="grid gap-2 lg:grid-cols-2">{events.map(renderEvent)}</div></section>)}
             </div>}
           </section>
 
@@ -545,7 +545,7 @@ export const EquipmentBookingPage: React.FC<EquipmentBookingPageProps> = ({
             {selectedEvents.length === 0 ? (
               <div className="card-flat px-5 py-6 text-center">
                 <p className="text-[12px] font-semibold text-[var(--ink-3)]">
-                  Tidak ada jadwal pada tanggal ini. Pilih tanggal lain atau buat booking.
+                  Tidak ada jadwal.
                 </p>
               </div>
             ) : (
@@ -708,7 +708,6 @@ const CreateBookingModal: React.FC<{
                 placeholder="Nama / PIC"
                 value={bookerName}
                 readOnly
-              aria-describedby="booking-identity-hint"
                 className="input"
               />
             </div>
@@ -726,7 +725,6 @@ const CreateBookingModal: React.FC<{
             </div>
           </div>
 
-          <p className="field-hint" id="booking-identity-hint">Pemesan mengikuti akunmu. Barang belum dianggap diambil sampai pengambilan dikonfirmasi.</p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="field-label">Mulai *</label>
@@ -829,7 +827,6 @@ const BookingDetailModal: React.FC<{
             </div>
           </div>
 
-          <div className="flow-summary"><strong>Booking belum berarti dipinjam</strong><span>{canManage ? 'Konfirmasikan pengambilan saat barang benar-benar diambil.' : 'Hanya pemesan atau admin yang bisa mengubah booking ini.'}</span></div>
           {canManage && canPickup && <button type="button" className="btn btn-primary btn-block" onClick={() => { pickupAfterClose.current = true; complete(); }}>Konfirmasi pengambilan</button>}
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             {canManage && isReserved(booking) && <button
@@ -850,7 +847,7 @@ const BookingDetailModal: React.FC<{
       {confirmCancellation && (
         <ConfirmDialog
           title="Batalkan booking?"
-          message={`Booking ${equipment?.name || 'alat'} atas nama ${booking.bookerName} akan dibatalkan. Jadwal ini akan tersedia kembali.`}
+          message={`Booking ${equipment?.name || 'alat'} atas nama ${booking.bookerName} akan dibatalkan. Jadwalnya akan dilepas.`}
           confirmLabel="Ya, batalkan booking"
           onConfirm={onDelete}
           onClose={(confirmed) => {

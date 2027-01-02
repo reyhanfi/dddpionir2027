@@ -1,5 +1,5 @@
 import { MobileNavigation } from './components/MobileNavigation';
-import React, { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, lazy, Suspense } from 'react';
 import {
   CalendarRange,
   Camera,
@@ -17,8 +17,8 @@ import { SubdivisionIcon } from './components/DomainIcons';
 const dddLogo = '/media/ddd-logo.webp';
 import { MyActivity } from './components/MyActivity';
 import { CommunityDashboard } from './components/CommunityDashboard';
-import { AccountModal } from './components/AccountModal';
-import { StreakLeaderboardModal } from './components/StreakLeaderboardModal';
+import { LazyAccountModal } from './components/LazyAccountModal';
+const StreakLeaderboardModal = lazy(() => import('./components/StreakLeaderboardModal').then(module => ({ default: module.StreakLeaderboardModal })));
 import { useAccount } from './store/AccountContext';
 const EquipmentBookingPage = lazy(() => import('./components/EquipmentBookingPage').then(module => ({ default: module.EquipmentBookingPage })));
 const EquipmentDetailPage = lazy(() => import('./components/EquipmentDetailPage').then(module => ({ default: module.EquipmentDetailPage })));
@@ -242,19 +242,10 @@ export function App() {
     return () => observer.disconnect();
   }, [activeKey, account.loading, account.profile?.subdivision, account.profile?.isOrganizer]);
 
-  if (!authorized && accountPending) {
-    return (
-      <div className="account-loading-screen" role="status" aria-live="polite">
-        <img src={dddLogo} alt="Logo DDD" width={64} height={64} />
-        <span>Memuat sesi akun…</span>
-      </div>
-    );
-  }
-
-  if (!authorized) return <AuthGate />;
+  if (!authorized && !accountPending) return <AuthGate />;
 
   return (
-    <div className="app-frame">
+    <div className="app-frame" inert={accountPending || undefined} aria-busy={accountPending || undefined}>
       <div className="app-layout">
         {/* Sidebar desktop */}
         <button className={`mobile-nav-backdrop${mobileNavOpen ? ' mobile-nav-backdrop-open' : ''}`} type="button" aria-label="Tutup menu navigasi" aria-hidden={!mobileNavOpen} tabIndex={-1} onClick={() => setMobileNavOpen(false)} />
@@ -503,8 +494,8 @@ export function App() {
           onActivity={() => navigate({ page: 'MY_ACTIVITY' })} onMenu={() => setMobileNavOpen(true)} />
 
       {store.notice && <div className="app-toast" role="status"><span>{store.notice}</span><button type="button" aria-label="Tutup pemberitahuan" onClick={store.dismissNotice}><X size={18} /></button></div>}
-      <AccountModal />
-      <StreakLeaderboardModal open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} />
+      <LazyAccountModal />
+      {leaderboardOpen && <Suspense fallback={null}><StreakLeaderboardModal open onClose={() => setLeaderboardOpen(false)} /></Suspense>}
 
     </div>
   );

@@ -11,7 +11,6 @@ import {
   HubLink,
   LinkKind,
   LinkSection,
-  Subdivision,
 } from '../types';
 import { canManageRecord, isReserved, timeRangeError } from '../utils/bookingFlow';
 import { detectLinkKind } from '../utils/labels';

@@ -2,7 +2,7 @@ import { hasSignedInProfile, requireSignedInProfile } from '../utils/access';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { readLocalAttendance, saveLocalAttendance } from '../lib/attendanceStorage';
-import { DailyCompletion, DailyPlayer, dayKey, validateAttendance, validateDailyPhotoLimit, dailyPhotoCount, resolveAttendanceNames } from '../utils/daily';
+import { DailyCompletion, DailyPlayer, dayKey, validateAttendance, validateDailyPhotoLimit, resolveAttendanceNames } from '../utils/daily';
 import { Subdivision } from '../types';
 import { useAccount } from './AccountContext';
 

@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   ExternalLink,
   FolderKanban,
-  Lock,
   Plus,
   Search,
   Trash2,

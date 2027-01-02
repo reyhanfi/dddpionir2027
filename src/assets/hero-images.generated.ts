@@ -9,6 +9,10 @@ export const heroImages = {
         "width": 480
       },
       {
+        "url": "/media/hero/foto-1-720.webp",
+        "width": 720
+      },
+      {
         "url": "/media/hero/foto-1-960.webp",
         "width": 960
       },
@@ -25,6 +29,10 @@ export const heroImages = {
       {
         "url": "/media/hero/foto-2-480.webp",
         "width": 480
+      },
+      {
+        "url": "/media/hero/foto-2-720.webp",
+        "width": 720
       },
       {
         "url": "/media/hero/foto-2-960.webp",
@@ -45,6 +53,10 @@ export const heroImages = {
         "width": 480
       },
       {
+        "url": "/media/hero/foto-3-720.webp",
+        "width": 720
+      },
+      {
         "url": "/media/hero/foto-3-960.webp",
         "width": 960
       },
@@ -61,6 +73,10 @@ export const heroImages = {
       {
         "url": "/media/hero/foto-4-480.webp",
         "width": 480
+      },
+      {
+        "url": "/media/hero/foto-4-720.webp",
+        "width": 720
       },
       {
         "url": "/media/hero/foto-4-960.webp",
@@ -81,6 +97,10 @@ export const heroImages = {
         "width": 480
       },
       {
+        "url": "/media/hero/foto-5-720.webp",
+        "width": 720
+      },
+      {
         "url": "/media/hero/foto-5-960.webp",
         "width": 960
       },
@@ -97,6 +117,10 @@ export const heroImages = {
       {
         "url": "/media/hero/foto-6-480.webp",
         "width": 480
+      },
+      {
+        "url": "/media/hero/foto-6-720.webp",
+        "width": 720
       },
       {
         "url": "/media/hero/foto-6-797.webp",
@@ -125,6 +149,10 @@ export const heroImages = {
       {
         "url": "/media/hero/foto-8-480.webp",
         "width": 480
+      },
+      {
+        "url": "/media/hero/foto-8-720.webp",
+        "width": 720
       },
       {
         "url": "/media/hero/foto-8-960.webp",

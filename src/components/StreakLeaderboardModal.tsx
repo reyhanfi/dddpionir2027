@@ -13,7 +13,7 @@ interface StreakLeaderboardModalProps {
 export function StreakLeaderboardModal({ open, onClose }: StreakLeaderboardModalProps) {
   const daily = useDailyStore();
   const [today, setToday] = useState(dayKey);
-  const motion = useModalMotion(onClose, { open: open && !daily.loading });
+  const motion = useModalMotion(onClose, { open });
 
   useEffect(() => {
     if (!open) return;

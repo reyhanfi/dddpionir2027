@@ -12,10 +12,6 @@ export function RankingsSkeleton() {
 export function CatalogSkeleton() {
   return <Loading label="Memuat foto absen" className="locket-skeleton"><div className="skeleton locket-skeleton-card" /></Loading>;
 }
-export function DashboardSkeleton() {
-  return <main className="dashboard-skeleton"><Loading label="Memuat dashboard"><div className="sk-header"><div className="skeleton sk-label" /><div className="skeleton sk-avatar" /></div><div className="sk-intro"><div className="skeleton sk-label" /><div className="skeleton sk-line" /></div></Loading><div className="hero-streak-layout"><div className="skeleton sk-hero" /><div className="streak-panel"><StreakSkeleton /></div></div><RankingsSkeleton /></main>;
-}
-
 export function PageSkeleton() {
   return <Loading label="Memuat halaman" className="page-skeleton"><div className="skeleton sk-label" /><div className="skeleton sk-line" /><div className="skeleton sk-page-card" /></Loading>;
 }

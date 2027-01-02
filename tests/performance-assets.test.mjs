@@ -28,6 +28,7 @@ test('HTML discovers the same responsive first hero image before JavaScript and 
 });
 test('small-screen hero, logo and favicon use lightweight derivatives', () => {
   assert.ok(statSync(new URL('../public/media/hero/foto-1-480.webp', import.meta.url)).size < 40000);
+  assert.ok(statSync(new URL('../public/media/hero/foto-1-720.webp', import.meta.url)).size < 60000);
   assert.ok(statSync(new URL('../public/media/ddd-logo.webp', import.meta.url)).size < 10000);
   assert.ok(statSync(new URL('../public/favicon-ddd.png', import.meta.url)).size < 4096);
 });

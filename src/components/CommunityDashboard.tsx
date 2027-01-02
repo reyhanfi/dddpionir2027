@@ -1,14 +1,14 @@
 import { useModalMotion } from './useModalMotion';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowRight, Check, Flame, Camera, Images, X } from 'lucide-react';
 import { useDailyStore } from '../store/useDailyStore';
 import { useAccount } from '../store/AccountContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { HeroCarousel } from './HeroCarousel';
-import { CameraCapture } from './CameraCapture';
+const CameraCapture = lazy(() => import('./CameraCapture').then(module => ({ default: module.CameraCapture })));
+import { DeferredContent } from './DeferredContent';
 import { AttendanceCatalog } from './AttendanceCatalog';
-import { StreakSkeleton } from './Skeleton';
-import { SUBDIVISIONS, SUBDIVISION_META } from '../utils/labels';
+import { CatalogSkeleton, StreakSkeleton } from './Skeleton';
 import { Subdivision } from '../types';
 import { dayKey, shiftDay, streakStats, dailyPhotoCount, MAX_DAILY_PHOTOS, weekStart } from '../utils/daily';
 
@@ -24,8 +24,8 @@ export function CommunityDashboard({ afterHero, onSeeAllPhotos, cameraRequest = 
   const account = useAccount();
   const [today, setToday] = useState(dayKey);
   const [playing, setPlaying] = useState(false);
-  const [name, setName] = useState(daily.player.name);
-  const [subdivision, setSubdivision] = useState<Subdivision | ''>(daily.player.subdivision || '');
+  const name = daily.player.name;
+  const subdivision = daily.player.subdivision || '';
   const [photo, setPhoto] = useState('');
   const [message, setMessage] = useState('');
   const [limitOpen, setLimitOpen] = useState(false);
@@ -123,13 +123,13 @@ export function CommunityDashboard({ afterHero, onSeeAllPhotos, cameraRequest = 
       <div className="weekly-heading">
         <h2 id="face-title">Face of DDD <Camera size={20} /></h2>
       </div>
-      <AttendanceCatalog
+      <DeferredContent placeholder={<CatalogSkeleton />}><AttendanceCatalog
         entries={daily.completions}
         date={today}
         playerId={daily.player.id}
         loading={daily.loading}
         error={daily.error}
-      />
+      /></DeferredContent>
       {!daily.loading && !daily.error && daily.completions.length > 0 && onSeeAllPhotos && (
         <div className="see-all-wrap">
           <button type="button" className="see-all-photos" onClick={onSeeAllPhotos}>
@@ -160,7 +160,7 @@ export function CommunityDashboard({ afterHero, onSeeAllPhotos, cameraRequest = 
         }
       }}>
         <fieldset disabled={daily.saving} className="attendance-camera">
-          <CameraCapture
+          <Suspense fallback={<span role="status">Memuat kamera…</span>}><CameraCapture
             label="Foto wajah"
             photoUrl={photo}
             onPhotoReady={setPhoto}
@@ -170,7 +170,7 @@ export function CommunityDashboard({ afterHero, onSeeAllPhotos, cameraRequest = 
             aspectRatio="square"
             autoStart
             minimal
-          />
+          /></Suspense>
         </fieldset>
         {message && <p className="game-message" role="alert">{message}</p>}
         <button className="daily-play game-submit" disabled={daily.saving || !photo}>{daily.saving ? 'Menyimpan…' : 'Kirim foto'}</button>

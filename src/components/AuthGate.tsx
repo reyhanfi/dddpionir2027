@@ -3,7 +3,7 @@ import { useAccount } from '../store/AccountContext';
 import { isSupabaseConfigured } from '../lib/supabase';
 import { HeroCarousel } from './HeroCarousel';
 import { PwaControls } from './PwaControls';
-import { AccountModal } from './AccountModal';
+import { LazyAccountModal } from './LazyAccountModal';
 
 export function AuthGate() {
   const account = useAccount();
@@ -22,6 +22,6 @@ export function AuthGate() {
       </section>
       <section className="ddd-memories" aria-label="Momen DDD"><HeroCarousel /><div className="memories-copy"><h2>DDD PIONIR Gadjah Mada 2027</h2></div></section>
     </main>
-    <AccountModal />
+    <LazyAccountModal />
   </div>;
 }

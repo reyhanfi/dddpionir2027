@@ -175,7 +175,7 @@ export function AttendanceCatalog({ entries, date, playerId, loading, error }: {
                     opener.current = event.currentTarget;
                     setSelectedIndex(index);
                   }}
-                  aria-label={`Perbesar foto ${entry.name}`}
+                  aria-label={`Perbesar foto ${entry.name}, ${SUBDIVISION_META[entry.subdivision].label}${entry.playerId === playerId ? ' · Kamu' : ''}`}
                 >
                   {isUnavailable ? (
                     <div className="locket-unavailable">

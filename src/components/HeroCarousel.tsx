@@ -36,7 +36,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
   const slides = total ? [PHOTOS[total - 1], ...PHOTOS, PHOTOS[0]] : [];
   const [pos, setPos] = useState(1);
   const [instant, setInstant] = useState(false);
-  const [requested, setRequested] = useState(() => new Set(PHOTOS.slice(0, 1).map(photo => photo.id)));
+  const [requested, setRequested] = useState(() => new Set([1]));
   const [dragX, setDragX] = useState<number | null>(null);
   const drag = useRef<{
     id: number;
@@ -61,21 +61,25 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
   const go = (step: number) => {
     if (!total) return;
     const next = Math.max(0, Math.min(total + 1, pos + step));
-    setRequested(previous => new Set([...previous, slides[next].id]));
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setPos(prev => ((prev - 1 + step + total) % total) + 1);
+      const wrapped = ((pos - 1 + step + total) % total) + 1;
+      setRequested(previous => new Set([...previous, wrapped]));
+      setPos(wrapped);
       return;
     }
-    setPos((prev) => Math.max(0, Math.min(total + 1, prev + step)));
+    setRequested(previous => new Set([...previous, next]));
+    setPos(next);
   };
 
   const handleTransitionEnd = (e: React.TransitionEvent<HTMLDivElement>) => {
     if (e.target !== e.currentTarget || e.propertyName !== 'transform') return;
     if (pos === total + 1) {
       setInstant(true);
+      setRequested(previous => new Set([...previous, 1]));
       setPos(1);
     } else if (pos === 0) {
       setInstant(true);
+      setRequested(previous => new Set([...previous, total]));
       setPos(total);
     }
   };
@@ -83,7 +87,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (!total || e.button !== 0) return;
     if ((e.target as HTMLElement).closest('button')) return;
-    setRequested(previous => new Set([...previous, slides[Math.max(0, pos - 1)].id, slides[Math.min(total + 1, pos + 1)].id]));
+    setRequested(previous => new Set([...previous, Math.max(0, pos - 1), Math.min(total + 1, pos + 1)]));
     drag.current = {
       id: e.pointerId,
       startX: e.clientX,
@@ -169,7 +173,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({ onActivate, children
             className="hero-slide"
             aria-hidden={i !== pos}
           >
-            {requested.has(photo.id) && <img src={photo.src} srcSet={photo.srcSet} sizes={PHOTO_SIZES} width={photo.width} height={photo.height} alt="" draggable={false} loading={i === 1 || i === pos ? 'eager' : 'lazy'} fetchPriority={i === 1 ? 'high' : 'low'} decoding="async" />}
+            {requested.has(i) && <img src={photo.src} srcSet={photo.srcSet} sizes={PHOTO_SIZES} width={photo.width} height={photo.height} alt="" draggable={false} loading={i === 1 || i === pos ? 'eager' : 'lazy'} fetchPriority={i === 1 ? 'high' : 'low'} decoding="async" />}
             <span className="hero-slide-shade" />
           </div>
         ))}

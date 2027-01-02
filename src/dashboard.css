@@ -26,8 +26,6 @@
   --hero-hill: #872326;
 }
 html, body { background: var(--page); }
-.account-loading-screen { display: flex; min-height: 100dvh; align-items: center; justify-content: center; flex-direction: column; gap: 16px; background: var(--page); color: var(--ink-3); font-size: 13px; }
-.account-loading-screen img { width: 64px; height: 64px; object-fit: contain; }
 button, input, textarea, select { font-family: var(--font); }
 .app-frame { padding: 0; }
 .sheet { min-height: 100dvh; box-shadow: none; }
@@ -565,9 +563,10 @@ html { scrollbar-gutter: stable; }
 .locket-controls { display: flex; align-items: center; justify-content: center; gap: 16px; }
 .locket-nav-btn { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); cursor: pointer; transition: border-color .15s, color .15s, background .15s; }
 .locket-nav-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
-.locket-dots { display: flex; align-items: center; gap: 7px; }
-.locket-dot { width: 8px; height: 8px; border-radius: 999px; border: 0; padding: 0; background: var(--border); cursor: pointer; transition: width 220ms cubic-bezier(.22,1,.36,1), background 180ms ease-out; }
-.locket-dot.is-active { width: 22px; background: var(--accent); }
+.locket-dots { display: flex; align-items: center; gap: 2px; }
+.locket-dot { display: grid; place-items: center; width: 28px; height: 28px; border: 0; padding: 0; background: transparent; cursor: pointer; }
+.locket-dot::before { content: ""; width: 8px; height: 8px; border-radius: 999px; background: var(--border); transition: width 220ms cubic-bezier(.22,1,.36,1), background 180ms ease-out; }
+.locket-dot.is-active::before { width: 22px; background: var(--accent); }
 .locket-count { font-size: 12px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; min-width: 44px; text-align: center; }
 .locket-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 48px 16px; color: var(--ink-3); font-size: 13px; text-align: center; }
 .locket-empty svg { color: #bd8c85; }
@@ -742,7 +741,7 @@ html { scrollbar-gutter: stable; }
 .face-gallery-card .locket-caption strong { font-size: 13px; }
 .face-gallery-card .locket-caption small { font-size: 10px; }
 @media (prefers-reduced-motion: reduce) {
-  .locket-card, .locket-dot { transition: none; }
+  .locket-card, .locket-dot::before { transition: none; }
 }
 @media (max-width: 639px) {
   .locket-deck, .locket-skeleton-card { width: min(calc(100% - 28px), 330px); border-radius: 24px; }
@@ -846,4 +845,11 @@ html { scrollbar-gutter: stable; }
 }
 @media (prefers-reduced-motion: reduce) {
   .mobile-bottom-nav, .mobile-bottom-nav.is-drawer-covered { transition: none; }
+}
+
+@media (max-width: 379px) {
+  .locket-controls { gap: 6px; }
+  .locket-nav-btn { width: 32px; height: 32px; }
+  .locket-dots { gap: 0; }
+  .locket-dot { width: 24px; }
 }

@@ -720,58 +720,6 @@ button.kpi:hover {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 
-/* kartu pembuka hijau dengan matahari & bukit halus */
-.hero-mesh {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-  background: var(--hero-sky);
-  color: var(--hero-ink);
-}
-
-.hero-mesh::before {
-  content: "";
-  position: absolute;
-  top: -80px;
-  right: -60px;
-  z-index: -1;
-  width: 260px;
-  height: 260px;
-  border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in oklab, var(--hero-sun) 55%, transparent) 0%, transparent 68%);
-  filter: blur(4px);
-}
-
-.hero-mesh::after {
-  content: "";
-  position: absolute;
-  left: -12%;
-  right: -12%;
-  bottom: -74%;
-  z-index: -1;
-  height: 96%;
-  border-radius: 50%;
-  background: radial-gradient(ellipse at 50% 0%, color-mix(in oklab, var(--hero-hill) 90%, transparent), transparent 74%);
-}
-
-.hero-scene {
-  position: absolute;
-  right: -6px;
-  bottom: 0;
-  z-index: 0;
-  width: 58%;
-  max-width: 460px;
-  height: auto;
-  pointer-events: none;
-  display: none;
-}
-
-@media (min-width: 640px) {
-  .hero-scene {
-    display: block;
-  }
-}
-
 /* carousel latar hero: slide bergeser satu per satu */
 .hero-stage {
   touch-action: pan-y;
@@ -858,59 +806,6 @@ button.kpi:hover {
   .hero-track {
     transition: none;
   }
-}
-
-.hero-cta {
-  background: oklch(98% 0.01 150);
-  color: oklch(28% 0.055 164);
-  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.6), 0 6px 18px -8px oklch(10% 0.03 165 / 0.6);
-  transition: transform var(--dur-short) var(--ease), background-color var(--dur-short) var(--ease);
-}
-
-.hero-cta:hover {
-  background: oklch(100% 0.008 150);
-}
-
-.hero-cta:active {
-  transform: scale(0.97);
-}
-
-.hero-bar {
-  display: grid;
-  gap: 10px;
-  padding: 12px var(--space-ml) 14px;
-  background: oklch(14% 0.03 165 / 0.4);
-  border-top: 1px solid oklch(100% 0 0 / 0.1);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--hero-ink);
-}
-
-@media (min-width: 1024px) {
-  .hero-bar {
-    padding: 12px 32px 16px;
-  }
-}
-
-.hero-progress {
-  height: 8px;
-  border-radius: 999px;
-  background: color-mix(in oklab, var(--warn) 75%, transparent);
-  overflow: hidden;
-}
-
-.hero-progress-fill {
-  display: block;
-  height: 100%;
-  border-radius: 999px;
-  background: oklch(72% 0.17 148);
-  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.25);
-  transition: width 600ms var(--ease-out-quint);
-}
-
-.hero-glass {
-  background: oklch(100% 0 0 / 0.12);
-  box-shadow: inset 0 1px 0 oklch(100% 0 0 / 0.28), inset 0 0 0 1px oklch(100% 0 0 / 0.14);
 }
 
 /* ---------- tombol pil ---------- */

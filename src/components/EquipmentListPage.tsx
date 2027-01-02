@@ -13,7 +13,6 @@ import {
 import { AppStore } from '../store/useAppStore';
 import { EquipmentCategory, EquipmentStatus } from '../types';
 import {
-  formatDateTimeId,
   EQUIPMENT_CATEGORY_LABEL,
   EQUIPMENT_STATUS_META,
 } from '../utils/labels';

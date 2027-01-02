@@ -19,7 +19,7 @@ for source in sorted((root / 'src/assets/hero').iterdir()):
         image = ImageOps.exif_transpose(original).convert('RGB')
         slug = re.sub(r'[^a-z0-9]+', '-', source.stem.lower()).strip('-')
         variants = []
-        for width in sorted({min(size, image.width) for size in [480, 960, 1440]}):
+        for width in sorted({min(size, image.width) for size in [480, 720, 960, 1440]}):
             resized = image.resize((width, round(image.height * width / image.width)), Image.Resampling.LANCZOS)
             name = f'hero/{slug}-{width}.webp'
             resized.save(output / name, 'WEBP', quality=76, method=6)

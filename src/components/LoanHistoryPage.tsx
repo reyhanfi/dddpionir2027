@@ -155,7 +155,7 @@ const LoanDetailPhotosModal: React.FC<{
   equipment?: Equipment;
   onClose: () => void;
 }> = ({ loan, equipment, onClose: onDismiss }) => {
-  const { close: onClose, complete, dialogProps } = useModalMotion(onDismiss);
+  const { close: onClose, dialogProps } = useModalMotion(onDismiss);
   return (
   <dialog {...dialogProps} className="animated-modal modal-shell modal-shell-wide" aria-label="Foto riwayat peminjaman">
     <div className="modal-sheet wide">

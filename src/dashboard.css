@@ -626,7 +626,7 @@ html { scrollbar-gutter: stable; }
     background: rgba(255, 255, 255, .92);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
-    box-shadow: 0 14px 36px rgba(48, 35, 34, .16), 0 2px 8px rgba(48, 35, 34, .06);
+    box-shadow: none;
   }
   .mobile-bottom-btn {
     display: grid;

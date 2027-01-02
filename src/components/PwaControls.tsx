@@ -1,5 +1,6 @@
 import { useModalMotion } from './useModalMotion';
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, RefreshCw, Share, Smartphone, X } from 'lucide-react';
 import { applyPwaUpdate, getPwaState, installPwa, subscribePwa } from '../lib/pwa';
 
@@ -16,7 +17,8 @@ export function PwaControls() {
   const close = motion.close;
   return <>
     {!state.installed && <button ref={trigger} type="button" className="pwa-install-button" aria-label="Pasang aplikasi DDD Hub" title="Pasang aplikasi DDD Hub" onClick={async () => { if (await installPwa() === 'manual') setGuide(true); }}><Smartphone size={18} /><span>Pasang app</span></button>}
-    {state.hasUpdate && <div className="pwa-update" role="status"><span>Versi baru DDD Hub tersedia.</span><button type="button" onClick={applyPwaUpdate}><RefreshCw size={15} />Perbarui</button></div>}
+    {/* Escape the header stacking context and the sheet's inert state while the drawer is open. */}
+    {state.hasUpdate && createPortal(<div className="pwa-update" role="status"><span>Versi baru DDD Hub tersedia.</span><button type="button" onClick={applyPwaUpdate}><RefreshCw size={15} />Perbarui</button></div>, document.body)}
     {guide && <dialog {...motion.dialogProps} className="daily-dialog pwa-dialog animated-modal" aria-labelledby="pwa-title">
       <div className="game-title-row"><span /><button type="button" className="icon-btn" aria-label="Tutup panduan pemasangan" onClick={close}><X size={18} /></button></div>
       <img className="pwa-guide-icon" src="/icons/icon-192.png" alt="Logo DDD" />

@@ -308,8 +308,9 @@ button, input, textarea, select { font-family: var(--font); }
 .pwa-steps li { margin-bottom: 10px; }
 .pwa-steps svg { display: inline; vertical-align: middle; }
 .pwa-guide-note { font-size: 12px; color: var(--ink-3); margin-top: 16px; }
-.pwa-update { position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); right: 16px; z-index: 45; max-width: calc(100vw - 32px); display: flex; align-items: center; gap: 14px; padding: 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 24px #30232222; font-size: 12px; }
-.pwa-update button { display: inline-flex; align-items: center; gap: 6px; min-height: 42px; padding: 8px 12px; border-radius: 8px; background: var(--accent); color: #fff; }
+.pwa-update { position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); right: 16px; z-index: 80; max-width: calc(100vw - 32px); display: flex; align-items: center; gap: 14px; padding: 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 6px 24px #30232222; font-size: 12px; }
+.pwa-update > span { flex: 1; min-width: 0; }
+.pwa-update button { display: inline-flex; align-items: center; justify-content: center; flex: none; white-space: nowrap; gap: 6px; min-height: 44px; padding: 8px 12px; border-radius: 8px; background: var(--accent); color: #fff; }
 .skeleton { border-radius: 8px; background: var(--surface-3); animation: skeleton-pulse 1.6s ease-in-out infinite; }
 @keyframes skeleton-pulse { 50% { opacity: .45; } }
 .sk-label { width: 45%; height: 18px; }
@@ -852,4 +853,18 @@ html { scrollbar-gutter: stable; }
   .locket-nav-btn { width: 32px; height: 32px; }
   .locket-dots { gap: 0; }
   .locket-dot { width: 24px; }
+}
+
+@media (max-width: 1023px) {
+  .pwa-update {
+    left: max(12px, env(safe-area-inset-left));
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(88px + max(14px, env(safe-area-inset-bottom)));
+    width: auto;
+    max-width: 430px;
+    margin-inline: auto;
+    gap: 10px;
+    padding: 12px;
+    line-height: 1.5;
+  }
 }

@@ -1,6 +1,6 @@
 import { useModalMotion } from './useModalMotion';
 import { type ReactNode, lazy, Suspense, useEffect, useState } from 'react';
-import { ArrowRight, Check, Flame, Camera, Images, X } from 'lucide-react';
+import { ArrowRight, Check, Flame, Camera, X } from 'lucide-react';
 import { useDailyStore } from '../store/useDailyStore';
 import { useAccount } from '../store/AccountContext';
 import { isSupabaseConfigured } from '../lib/supabase';
@@ -129,15 +129,8 @@ export function CommunityDashboard({ afterHero, onSeeAllPhotos, cameraRequest = 
         playerId={daily.player.id}
         loading={daily.loading}
         error={daily.error}
+        onSeeAllPhotos={daily.completions.length > 0 ? onSeeAllPhotos : undefined}
       /></DeferredContent>
-      {!daily.loading && !daily.error && daily.completions.length > 0 && onSeeAllPhotos && (
-        <div className="see-all-wrap">
-          <button type="button" className="see-all-photos" onClick={onSeeAllPhotos}>
-            <Images size={16} />
-            Lihat semua foto
-          </button>
-        </div>
-      )}
     </section>
 
     {playing && <dialog {...attendanceMotion.dialogProps} aria-label="Kamera absen foto" className="daily-dialog animated-modal attendance-dialog attendance-dialog-minimal">

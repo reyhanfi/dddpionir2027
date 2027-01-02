@@ -1,7 +1,7 @@
 import { ProtectedPhoto } from './ProtectedPhoto';
 import { useModalMotion } from './useModalMotion';
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, Images, X } from 'lucide-react';
 import { DailyCompletion, completionKey } from '../utils/daily';
 import { SUBDIVISION_META } from '../utils/labels';
 import { CatalogSkeleton } from './Skeleton';
@@ -9,12 +9,13 @@ import { prefetchPrivatePhoto } from '../lib/privatePhotos';
 
 const SWIPE_THRESHOLD = 48;
 
-export function AttendanceCatalog({ entries, date, playerId, loading, error }: {
+export function AttendanceCatalog({ entries, date, playerId, loading, error, onSeeAllPhotos }: {
   entries: DailyCompletion[];
   date: string;
   playerId: string;
   loading: boolean;
   error: string;
+  onSeeAllPhotos?: () => void;
 }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [dragX, setDragX] = useState(0);
@@ -202,53 +203,54 @@ export function AttendanceCatalog({ entries, date, playerId, loading, error }: {
           })}
         </div>
 
-        {total > 1 && (
+        {(total > 1 || onSeeAllPhotos) && (
           <div className="locket-controls">
-            <button
-              type="button"
-              className="locket-nav-btn"
-              onClick={() => go(-1)}
-              aria-label="Foto sebelumnya"
-            >
-              <ChevronLeft size={19} />
-            </button>
-
-            {total <= 8 ? (
-              <div className="locket-dots" role="tablist" aria-label="Pilih foto">
-                {filtered.map((entry, index) => (
-                  <button
-                    key={`${completionKey(entry)}-dot`}
-                    type="button"
-                    role="tab"
-                    aria-selected={index === safeIndex}
-                    aria-label={`Foto ${entry.name}`}
-                    className={`locket-dot${index === safeIndex ? ' is-active' : ''}`}
-                    onClick={() => setActiveIndex(index)}
-                  />
-                ))}
-              </div>
-            ) : (
-              <span className="locket-count" aria-live="polite">
-                {safeIndex + 1} / {total}
-              </span>
+            {total > 1 && (
+              <button
+                type="button"
+                className="locket-nav-btn"
+                onClick={() => go(-1)}
+                aria-label="Foto sebelumnya"
+              >
+                <ChevronLeft size={19} />
+              </button>
             )}
 
-            <button
-              type="button"
-              className="locket-nav-btn"
-              onClick={() => go(1)}
-              aria-label="Foto berikutnya"
-            >
-              <ChevronRight size={19} />
-            </button>
+            {onSeeAllPhotos && (
+              <button type="button" className="see-all-photos" onClick={onSeeAllPhotos}>
+                <Images size={16} />
+                Lihat semua foto
+              </button>
+            )}
+
+            {total > 1 && (
+              <button
+                type="button"
+                className="locket-nav-btn"
+                onClick={() => go(1)}
+                aria-label="Foto berikutnya"
+              >
+                <ChevronRight size={19} />
+              </button>
+            )}
           </div>
         )}
       </div>
     ) : (
-      <div className="locket-empty">
-        <Camera size={24} />
-        <strong>Belum ada foto hari ini</strong>
-      </div>
+      <>
+        <div className="locket-empty">
+          <Camera size={24} />
+          <strong>Belum ada foto hari ini</strong>
+        </div>
+        {onSeeAllPhotos && (
+          <div className="see-all-wrap">
+            <button type="button" className="see-all-photos" onClick={onSeeAllPhotos}>
+              <Images size={16} />
+              Lihat semua foto
+            </button>
+          </div>
+        )}
+      </>
     )}
 
     {selected && (
